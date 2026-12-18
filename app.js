@@ -1865,7 +1865,7 @@ function celulaProgHtml(dia, i) {
     <label class="pr"><span>Horário:</span><input class="pc-h" list="progHorarios" placeholder="18h às 02h" value="${esc(c.h || '')}"></label>
     <label class="pr"><span>MEs:</span><input type="number" min="0" class="pc-me" placeholder="${state.taxas.me || 2}" value="${c.me ?? ''}"></label>
     <label class="pr"><span>Qtd Equipes/VTR:</span><input type="number" min="0" class="pc-eq" placeholder="1" value="${c.eq ?? ''}"></label>
-    <label class="pr"><span>Cota:</span><select class="pc-c${c.cota ? ' ok' : ''}" title="Clique para escolher a cota">${ops.join('')}</select></label>
+    <label class="pr"><span>Cota:</span><select class="pc-c${c.cota ? ' ok' : ''}" title="Clique para escolher a cota">${ops.join('')}</select><div class="pc-cn">${esc(c.cota ? (co ? co.nome + (co.horas ? ` (${co.horas}h)` : '') : '⚠ cota que não existe neste mês') : '')}</div></label>
     <label class="pr"><span>Observação:</span><input class="pc-o" value="${esc(c.obs || '')}"></label>
     <label class="pr pr-hr"><span>Carga horária:</span><select class="pc-hr" title="Carga horária: define o valor do VRTE">${hs}</select></label>
     <button type="button" class="pc-apagar" title="Apaga só esta escala (Ctrl+Z desfaz)"${L.celulaProgVazia(c) ? ' disabled' : ''}>🗑 Apagar escala</button>
@@ -1910,7 +1910,9 @@ function ligarProg() {
   $('#progProx').onclick = () => irPara(L.somarDias(semanaProg(), 7));
   $('#progHoje').onclick = () => irPara(L.segundaDaSemana(hojeISO()));
   $('#progData').onchange = ev => { if (/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) irPara(L.segundaDaSemana(ev.target.value)); };
-  $('#progMais').onclick = async () => { const seg = semanaProg(); state.prog.linhas = state.prog.linhas || {}; state.prog.linhas[seg] = L.linhasDaSemana(state.prog, seg) + 1; await salvarProg(); renderProg(); };
+  const maisUmaEscala = async () => { const seg = semanaProg(); state.prog.linhas = state.prog.linhas || {}; state.prog.linhas[seg] = L.linhasDaSemana(state.prog, seg) + 1; await salvarProg(); renderProg(); };
+  $('#progMais').onclick = maisUmaEscala;
+  { const bb = $('#progMaisBaixo'); if (bb) bb.onclick = maisUmaEscala; }
   $('#progMenos').onclick = async () => {
     const seg = semanaProg(), n = L.linhasDaSemana(state.prog, seg);
     if (n <= 4) { toast('A folha tem no mínimo 4 escalas por dia.'); return; }
@@ -1956,6 +1958,7 @@ function ligarProg() {
     const co = c.cota ? cotasMes(dia.slice(0, 7)).find(x => x.id === c.cota) : null, r = L.celulaProgCalc(c, co, state.taxas);
     pc.querySelector('.pc-v').textContent = c.cota && r.militares ? `${r.militares} militar${r.militares > 1 ? 'es' : ''}` : '';
     pc.querySelector('.pc-c').classList.toggle('ok', !!c.cota);
+    { const cn = pc.querySelector('.pc-cn'); if (cn) cn.textContent = c.cota ? (co ? co.nome + (co.horas ? ` (${co.horas}h)` : '') : '⚠ cota que não existe neste mês') : ''; }
     pc.classList.toggle('cheia', !L.celulaProgVazia(c)); pc.querySelector('.pc-apagar').disabled = L.celulaProgVazia(c);
     await salvarProg(); renderProgResumo();
   });
