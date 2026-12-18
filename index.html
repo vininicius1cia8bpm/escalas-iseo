@@ -141,6 +141,10 @@
   header#lateral .status.local .dot { background:#f0b429; box-shadow:0 0 0 3px rgba(240,180,41,.18); }
   header#lateral .badge { font-size:11px; background:none; padding:0 4px; color:#51627f; }
   header#lateral #btnSair { width:100%; display:flex; align-items:center; justify-content:center; gap:7px; background:#ffffff; color:#2c3a55; border:1px solid #c5d3ea; border-radius:9px; padding:8px 12px; font-size:13px; font-weight:600; }
+  header#lateral .credito { text-align:left; padding-left:4px; font-size:8.5px; font-weight:300; letter-spacing:.3px; color:#b6bfce; padding-top:0; margin-top:-2px; user-select:none; }
+  header#lateral .credito b { background:linear-gradient(90deg,#5cc596,#4fc0bb,#74a9ee,#94a8f3); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#74a9ee; font-weight:400; letter-spacing:.3px; }
+  .credito-login { margin-top:22px; text-align:center; font-size:8.5px; font-weight:300; letter-spacing:.3px; color:#b6bfce; user-select:none; }
+  .credito-login b { background:linear-gradient(90deg,#5cc596,#4fc0bb,#74a9ee,#94a8f3); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#74a9ee; font-weight:400; }
   header#lateral #btnSair:hover { background:#fdeaea; border-color:#e57373; color:#a82323; }
   body > main { grid-column:2; max-width:1300px; width:100%; margin:0; padding:16px 22px 50px; }
   body:not(.todos) #principal > section.card[data-nav]:not(.ativa) { display:none; }
@@ -262,6 +266,7 @@
     <div class="status" id="statusBox"><i class="dot"></i><span id="modo"></span></div>
     <span class="badge" id="nuvem" style="display:none;cursor:default"></span>
     <button id="btnSair" style="display:none">⎋ Sair</button>
+    <div class="credito">Desenvolvido por <b>Vinicius Rossi</b></div>
   </div>
 </header>
 
@@ -277,6 +282,7 @@
         <div id="loginErro" class="erro" role="alert"></div>
         <a href="#" id="loginEsqueci" class="peq">Esqueci minha senha</a>
       </form>
+      <div class="credito-login">Desenvolvido por <b>Vinicius Rossi</b></div>
     </div>
     <div id="trocaSenha" style="display:none">
       <h2>Crie a sua senha</h2>

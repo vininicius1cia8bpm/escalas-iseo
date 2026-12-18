@@ -2285,10 +2285,9 @@ iniciar();
 
   const st = document.createElement('style');
   st.textContent = `
-    body.natal header#lateral { border-top: 6px solid transparent; border-image: repeating-linear-gradient(45deg,#c62828 0 10px,#ffffff 10px 20px,#2e7d32 20px 30px) 6; }
+    body.natal header#lateral { background: repeating-linear-gradient(45deg,#f4c6c6 0 8px,#ffffff 8px 16px,#bfe0c3 16px 24px) 0 0 / 100% 4px no-repeat, #ffffff; }
     body.natal header#lateral h1::before { content:'🎄 '; }
-    body.natal header#lateral h1::after { content:' 🎅'; }
-    #natalMsg { margin:10px 20px 0; padding:8px 10px; border-radius:10px; background:linear-gradient(135deg,#fdeaea,#e8f5e9); border:1px solid #e3c5c5; color:#8e1b1b; font-size:12px; font-weight:700; text-align:center; line-height:1.35; }
+    #natalMsg { margin:10px 20px 10px; padding:0; background:none; border:0; color:#b86a6a; font-size:11.5px; font-weight:600; text-align:left; line-height:1.35; }
     @media print { #natalMsg { display:none !important; } }
   `;
   document.head.appendChild(st);
