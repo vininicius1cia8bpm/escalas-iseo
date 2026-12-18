@@ -655,7 +655,7 @@ function renderEscalas() {
   const barraSel = `<div class="barra" style="margin:0 0 8px"><label>Organizar por: <select id="ordemEsc">${ORDENS_ESC.map(o => `<option value="${o[0]}" ${o[0] === ordemAtual ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label><label>Selecionar por cota: <select id="selPorCota"><option value="__">Escolha a cota…</option>${opcCota}<option value="__" disabled>──────────</option><option value="__" disabled>TOTAL: ${lista.length} ${lista.length === 1 ? 'escala' : 'escalas'} / ${totMil} ${totMil === 1 ? 'militar' : 'militares'}</option></select></label>` +
     `<label title="Põe as escalas com possível repetição juntas, no topo da lista"><input type="checkbox" id="juntarRep" ${juntar ? 'checked' : ''}> Juntar possíveis repetidas</label>` +
     `<span class="peq">${state.sel.size ? `<b>${state.sel.size}</b> escala(s) marcada(s)` : 'Nenhuma marcada'}</span>` +
-    (state.sel.size ? ' <button class="mini" id="selLimpar">Desmarcar tudo</button>' : '') + '</div>' +
+    (state.sel.size ? ' <button class="mini" id="selLimpar">Desmarcar tudo</button> <button class="mini" id="selPdf" title="Um PDF só, com uma escala por página">📄 PDF das marcadas</button>' : '') + '</div>' +
     (nGrupos ? `<div class="peq nota-rep" style="margin:0 0 6px">ⓘ ${nEmGrupo} escala(s) com possível repetição ou semelhança (detalhe pequeno embaixo do nome). ${copias.length ? `<button class="mini" id="marcarCopias">☑ Marcar as ${copias.length} cópia(s) exata(s)</button>` : ''}</div>` : '');
   box.innerHTML = barraSel + `<table><thead><tr><th><input type="checkbox" id="selTodas" ${todas ? 'checked' : ''}></th><th>Arquivo</th><th>Data(s)</th><th>Horas</th><th>Cota</th><th>Militares</th><th></th></tr></thead><tbody>` +
     lista.map((e, idx) => {
@@ -669,7 +669,7 @@ function renderEscalas() {
       return cab + `<tr class="${state.sel.has(e.id) ? 'marcada' : ''}"><td><input type="checkbox" class="selEsc" data-id="${e.id}" ${state.sel.has(e.id) ? 'checked' : ''}></td>
         <td class="esq">${avisos}${esc(e.nome)}<div class="peq" style="font-size:10px;color:#889" title="Data e hora em que a escala foi adicionada ao programa">${e.criadoEm ? 'adicionada em ' + esc(dataHoraBR(e.criadoEm)) : ''}</div>${avisos2}</td><td>${esc(ds)}</td><td>${e.horas} h</td>
         <td>${cota ? esc(cota) : '<span class="peq">sem cota</span>'} <button class="mini" data-realoc="${e.id}" title="Mudar esta escala para outra cota">⇄ Realocar cota</button></td><td>${(e.entradas || []).length}</td>
-        <td><button class="mini" data-editar="${e.id}">Editar</button></td></tr>`;
+        <td><button class="mini" data-editar="${e.id}">Editar</button> <button class="mini" data-pdf="${e.id}" title="Baixar esta escala em PDF">📄 PDF</button></td></tr>`;
     }).join('') + '</tbody></table>';
 }
 
@@ -1299,6 +1299,77 @@ async function salvarArquivo(buf, nome, tipo = 'application/vnd.openxmlformats-o
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+// ===== PDF da escala (gerado pelo programa, a partir dos dados salvos) =====
+function carregarScript(url) {
+  return new Promise((ok, erro) => {
+    const el = document.createElement('script');
+    el.src = url; el.onload = ok; el.onerror = () => erro(new Error('não foi possível carregar a biblioteca de PDF (internet?)'));
+    document.head.appendChild(el);
+  });
+}
+async function garantirJsPdf() {
+  if (!(window.jspdf && window.jspdf.jsPDF)) await carregarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+  const J = window.jspdf.jsPDF;
+  if (!J.API.autoTable) await carregarScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js');
+  return J;
+}
+const txtPdf = v => String(v == null ? '' : v).replace(/[—–]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '');
+function desenharEscalaPdf(doc, e, brasao) {
+  const L_ = 14, larg = doc.internal.pageSize.getWidth();
+  try { doc.addImage('data:image/png;base64,' + brasao.b64, 'PNG', L_, 10, 22, 22 * brasao.h / brasao.w); } catch (err) { /* sem brasão */ }
+  doc.setTextColor(18, 32, 59);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.text(txtPdf('POLÍCIA MILITAR DO ESPÍRITO SANTO'), 40, 16);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(txtPdf('8º Batalhão - 1ª Companhia'), 40, 21.5);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('ESCALA DE ISEO', 40, 29.5);
+  doc.setDrawColor(190, 200, 215); doc.setLineWidth(0.4); doc.line(L_, 35, larg - L_, 35);
+  const datas = [...new Set((e.entradas || []).map(x => x.data).filter(Boolean))].sort().map(L.fmtDataBR).join(', ');
+  const cota = nomeCota(e.cotaId) || e.operacao || '';
+  const linhas = [
+    ['Arquivo:', e.nome], ['Operação / cota:', cota || '(sem cota)'], ['Carga horária:', e.horas ? e.horas + ' h' : ''],
+    ['Data(s):', datas], ['Militares:', String((e.entradas || []).length)], ['Adicionada em:', e.criadoEm ? dataHoraBR(e.criadoEm) : ''],
+  ].filter(l => l[1]);
+  let y = 42;
+  doc.setFontSize(9.5);
+  for (const [rot, val] of linhas) {
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(81, 98, 127); doc.text(txtPdf(rot), L_, y);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(18, 32, 59);
+    const partes = doc.splitTextToSize(txtPdf(val), larg - L_ * 2 - 36);
+    doc.text(partes, L_ + 36, y); y += 5.2 * partes.length + 0.6;
+  }
+  const ent = (e.entradas || []).map((x, i) => ({ x, i })).sort((a, b) => String(a.x.data || '').localeCompare(String(b.x.data || '')) || String(a.x.horario || '').localeCompare(String(b.x.horario || '')) || a.i - b.i).map(o => o.x);
+  const corpo = ent.length ? ent.map((x, i) => [String(i + 1), txtPdf(x.posto || x.postoOrig || ''), txtPdf(x.nome || ''), txtPdf(x.rg || ''), x.data ? L.fmtDataBR(x.data) : '', txtPdf(x.horario || '')]) : [[{ content: 'Nenhum militar nesta escala.', colSpan: 6, styles: { halign: 'center', textColor: [120, 130, 150] } }]];
+  doc.autoTable({
+    startY: y + 3, head: [['Nº', 'Posto/Grad.', 'Nome', 'RG', 'Data', 'Horário']], body: corpo,
+    margin: { left: L_, right: L_, bottom: 18 }, theme: 'grid',
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: 1.8, lineColor: [215, 222, 233], lineWidth: 0.2, textColor: [30, 40, 60] },
+    headStyles: { fillColor: [31, 56, 100], textColor: 255, fontStyle: 'bold', halign: 'center' },
+    alternateRowStyles: { fillColor: [246, 249, 253] },
+    columnStyles: { 0: { halign: 'center', cellWidth: 11 }, 1: { cellWidth: 24 }, 3: { halign: 'center', cellWidth: 24 }, 4: { halign: 'center', cellWidth: 24 }, 5: { halign: 'center', cellWidth: 26 } },
+  });
+}
+const lista_ids_marcadas = () => ordenarEscalas(escalasDoMes(), ordemEsc()).filter(e => state.sel.has(e.id)).map(e => e.id);
+async function baixarPdfEscalas(ids) {
+  const lista = ids.map(id => state.escalas.find(x => x.id === id)).filter(Boolean);
+  if (!lista.length) return;
+  try {
+    toast('Gerando o PDF…', 2500);
+    const J = await garantirJsPdf();
+    const { BRASAO_PM } = await import('./brasoes.js');
+    const doc = new J({ unit: 'mm', format: 'a4' });
+    lista.forEach((e, i) => { if (i) doc.addPage(); desenharEscalaPdf(doc, e, BRASAO_PM); });
+    const n = doc.getNumberOfPages(), larg = doc.internal.pageSize.getWidth(), alt = doc.internal.pageSize.getHeight();
+    const agora = new Date().toLocaleString('pt-BR');
+    for (let p = 1; p <= n; p++) {
+      doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(140, 150, 168);
+      doc.setDrawColor(215, 222, 233); doc.setLineWidth(0.3); doc.line(14, alt - 13, larg - 14, alt - 13);
+      doc.text(txtPdf('GESTÃO ISEO · gerado em ' + agora), 14, alt - 8.5);
+      doc.text(`Página ${p} de ${n}`, larg - 14, alt - 8.5, { align: 'right' });
+    }
+    const base = lista.length === 1 ? String(lista[0].nome || 'escala').replace(/\.[A-Za-z0-9]{2,5}$/, '') : `Escalas de ISEO (${lista.length})`;
+    await salvarArquivo(doc.output('arraybuffer'), (lista.length === 1 ? 'Escala - ' : '') + base.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf', 'application/pdf');
+  } catch (err) { toast('Não consegui gerar o PDF: ' + err.message, 9000); }
+}
+
 async function baixarPlanilha() {
   const res = resultado();
   if (!res.secoes.length) { toast('Não há militares para baixar com esse filtro.'); return; }
@@ -1381,6 +1452,22 @@ function ligarEventos() {
     $('#antEdBusca').value = ''; antListas(); antLinhas(); $('#dlgAntigEd').showModal();
   };
   $('#btnAntigEd').onclick = abrirAntigEd;
+  $('#btnAntigBaixar').onclick = async () => {
+    const lista = (state.antig && state.antig.lista) || [];
+    if (!lista.length) { toast('Ainda não há tabela de antiguidade para baixar. Carregue a planilha ou use “Editar efetivo”.', 6000); return; }
+    try {
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Antiguidade');
+      ws.columns = [{ header: 'ANT', key: 'ant', width: 7 }, { header: 'POSTO/GRAD.', key: 'posto', width: 16 }, { header: 'NOME', key: 'nome', width: 46 }, { header: 'RG', key: 'rg', width: 12 }, { header: 'NF', key: 'nf', width: 12 }];
+      lista.forEach((m, i) => ws.addRow({ ant: i + 1, posto: m.posto || '', nome: m.nome || '', rg: m.rg || '', nf: m.nf || '' }));
+      const cab = ws.getRow(1); cab.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cab.alignment = { horizontal: 'center' };
+      cab.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } }; });
+      ws.views = [{ state: 'frozen', ySplit: 1 }];
+      ws.eachRow(r => r.eachCell(c => { c.border = { top: { style: 'thin', color: { argb: 'FFD7DEE9' } }, bottom: { style: 'thin', color: { argb: 'FFD7DEE9' } }, left: { style: 'thin', color: { argb: 'FFD7DEE9' } }, right: { style: 'thin', color: { argb: 'FFD7DEE9' } } }; }));
+      ['ant', 'rg', 'nf'].forEach(k => { ws.getColumn(k).alignment = { horizontal: 'center' }; });
+      const d = new Date(), pad = n => String(n).padStart(2, '0');
+      await salvarArquivo(await wb.xlsx.writeBuffer(), `Tabela de antiguidade - ${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}.xlsx`);
+    } catch (err) { toast('Não consegui gerar a planilha: ' + err.message, 8000); }
+  };
   $('#antEdBusca').addEventListener('input', antLinhas);
   $('#antEdCancelar').onclick = () => $('#dlgAntigEd').close();
   $('#antEdLista').addEventListener('change', e => {
@@ -1539,7 +1626,7 @@ function ligarEventos() {
       compararDialogo({ ...esc1, similares: L.acharSemelhantes(esc1, lista).map(r => ({ ...r, onde: 'programa', nome: r.outra.nome, ref: r.outra })) }); return;
     }
   });
-  $('#listaEscalas').addEventListener('click', e => { if (e.target.id === 'selLimpar') { state.sel.clear(); state.cotasTopo = []; renderEscalas(); } else if (e.target.dataset.editar) editarEscala(e.target.dataset.editar); else if (e.target.dataset.realoc) realocarCota([e.target.dataset.realoc]); });
+  $('#listaEscalas').addEventListener('click', e => { if (e.target.id === 'selLimpar') { state.sel.clear(); state.cotasTopo = []; renderEscalas(); } else if (e.target.dataset.editar) editarEscala(e.target.dataset.editar); else if (e.target.dataset.pdf) baixarPdfEscalas([e.target.dataset.pdf]); else if (e.target.id === 'selPdf') baixarPdfEscalas(lista_ids_marcadas()); else if (e.target.dataset.realoc) realocarCota([e.target.dataset.realoc]); });
   $('#buscaRel').addEventListener('input', e => { state.buscaRel = e.target.value; renderTabelas(); });
   $('#buscaRel').addEventListener('keydown', e => { if (e.key === 'Escape') { e.target.value = ''; state.buscaRel = ''; renderTabelas(); } });
   $('#buscaRelLimpar').addEventListener('click', () => { $('#buscaRel').value = ''; state.buscaRel = ''; renderTabelas(); $('#buscaRel').focus(); });

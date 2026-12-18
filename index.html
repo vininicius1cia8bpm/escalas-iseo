@@ -113,7 +113,7 @@
   #cardEscalas #btnRestaurar { background:#e1f5e6; border-color:#9fd3ad; color:#1d6b35; margin-left:6px; }
   #cardEscalas #btnCopia { background:#e1f5e6; border-color:#9fd3ad; color:#1d6b35; }
   #cardEscalas #btnAntig { background:#e0f4f4; border-color:#94d2d2; color:#0f5f63; margin-left:6px; }
-  #cardEscalas #btnAntigEd { background:#e0f4f4; border-color:#94d2d2; color:#0f5f63; }
+  #cardEscalas #btnAntigEd, #cardEscalas #btnAntigBaixar { background:#e0f4f4; border-color:#94d2d2; color:#0f5f63; }
   #listaEscalas.oculta { display:none; }
   #cardEscalas button.btn-lista { white-space:nowrap; font-size:12.5px; font-weight:600; padding:8px 14px; border-radius:8px; background:#eef3fb; border:1px solid #c5d3ea; color:#2b4a7a; }
   #cardEscalas button.btn-lista:hover { background:#dde8f8; }
@@ -357,6 +357,7 @@
       <button id="btnCopia" title="Baixa um arquivo com todas as escalas e cotas, para guardar ou para conferir o que está salvo">💾 Baixar cópia dos dados</button>
       <button id="btnAntig">📋 Tabela de antiguidade</button>
       <button id="btnAntigEd" title="Adicionar, corrigir, mover ou tirar militares da tabela, sem subir outra planilha">✏ Editar efetivo</button>
+      <button id="btnAntigBaixar" title="Baixa a tabela de antiguidade em Excel (com os ajustes que você fez); dá para subir de novo depois">⬇ Baixar tabela (Excel)</button>
       <input type="file" id="fileEscala" multiple accept=".pdf,.docx,.xlsx,.xls,.csv" hidden>
       <input type="file" id="fileAntig" accept=".xlsx,.xls,.csv,.pdf,.docx" hidden>
     </div>
