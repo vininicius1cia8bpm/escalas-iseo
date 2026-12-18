@@ -14,6 +14,7 @@ const state = {
   escalas: [], antig: null, cotas: [], taxas: { ...L.TAXAS_PADRAO }, feriados: {}, prog: {}, progSemana: '', sel: new Set(), subAberto: new Set(),
   filtro: { modo: 'mes', mes: '', dias: '' }, ordem: 'antiguidade',
   ctl: { sit: '', de: '', ate: '', hoje: '' }, // filtros da conferência E-DOCS
+  hor: [], horCarregado: false, // escalas ordinárias/diárias enviadas (conferência de horários)
 };
 let store = null;
 let restaurarArquivoFn = async () => {};
@@ -57,6 +58,9 @@ function criarLocal() {
     async saveFeriados(f) { gravar('iseo:feriados', f); },
     async getProg() { return ler('iseo:prog', {}); },
     async saveProg(p) { gravar('iseo:prog', p); },
+    async listHor() { return Object.values(ler('iseo:hor', {})); },
+    async saveHor(h) { const o = ler('iseo:hor', {}); o[h.id] = h; gravar('iseo:hor', o); },
+    async deleteHor(id) { const o = ler('iseo:hor', {}); delete o[id]; gravar('iseo:hor', o); },
   };
 }
 
@@ -88,6 +92,9 @@ async function criarNuvem(cfg) {
     async saveFeriados(f) { await F.setDoc(cfgDoc('feriados'), { ajustes: limpo(f) }); },
     async getProg() { const s = await F.getDoc(cfgDoc('prog')); return s.exists() ? s.data().v || {} : {}; },
     async saveProg(p) { await F.setDoc(cfgDoc('prog'), { v: limpo(p) }); },
+    async listHor() { const s = await F.getDocs(F.query(F.collection(db, 'config'), F.where(F.documentId(), '>=', 'hor_'), F.where(F.documentId(), '<', 'hor`'))); return s.docs.map(d => d.data()); },
+    async saveHor(h) { await F.setDoc(cfgDoc('hor_' + h.id), limpo(h)); },
+    async deleteHor(id) { await F.deleteDoc(cfgDoc('hor_' + id)); },
     // ----- usuários, perfis e auditoria -----
     async meuPerfil(uid) { const s = await F.getDoc(F.doc(db, 'usuarios', uid)); return s.exists() ? s.data() : null; },
     async marcarSenhaTrocada(uid) { await F.updateDoc(F.doc(db, 'usuarios', uid), { trocarSenha: false }); },
@@ -504,7 +511,7 @@ async function realocarCota(ids) {
   toast((mudaram ? `${mudaram} escala(s) realocada(s) para ${cota ? cota.nome : 'sem cota'}.` : `As escalas já estavam em ${cota ? cota.nome : 'sem cota'}; tudo foi recalculado e atualizado.`) + (apagadas.length ? ` A cota vazia “${apagadas.join('”, “')}” foi retirada.` : ''), 6000);
 }
 
-function renderTudo() { ajustarMes(); renderMes(); renderAntig(); renderEscalas(); renderTaxas(); renderCotas(); renderTabelas(); renderControle(); renderProg(); }
+function renderTudo() { ajustarMes(); renderMes(); renderAntig(); renderEscalas(); renderTaxas(); renderCotas(); renderTabelas(); renderControle(); renderProg(); renderHorarios(); }
 
 function renderAntig() {
   const a = state.antig;
@@ -1370,6 +1377,111 @@ async function baixarPdfEscalas(ids) {
   } catch (err) { toast('Não consegui gerar o PDF: ' + err.message, 9000); }
 }
 
+// ===== Conferência de horários (campo 06 — só administrador por enquanto) =====
+let hrResultado = { conflitos: [], resumos: [], militaresIseo: 0 };
+const ROT_CONF = { ordinaria: 'Escala ordinária', gse: 'GSE (extra)', dispensa: 'Dispensa', verificar: 'Verificar' };
+const dataIsoBR = v => String(v || '').replace(/\d{4}-\d{2}-\d{2}/g, x => L.fmtDataBR(x));
+async function carregarHorarios() {
+  if (!state.admin || state.horCarregado || !store || !store.listHor) return;
+  state.horCarregado = true;
+  try { state.hor = (await store.listHor()).sort((a, b) => String(b.enviadoEm || '').localeCompare(String(a.enviadoEm || ''))); }
+  catch (e) { state.horCarregado = false; toast('Não consegui ler as escalas enviadas para a conferência de horários.', 6000); }
+  renderHorarios();
+}
+function renderHorarios() {
+  if (!$('#cardHorarios')) return;
+  hrResultado = L.analisarConcomitancia(state.hor, state.escalas);
+  const { conflitos, resumos } = hrResultado, n = conflitos.length;
+  const link = document.querySelector('#menu a[data-sec="cardHorarios"]');
+  if (link) { let b = link.querySelector('.bdg'); if (n && !b) { b = document.createElement('span'); b.className = 'bdg'; link.appendChild(b); } if (b) { if (n) b.textContent = n; else b.remove(); } }
+  $('#hrTit').textContent = state.hor.length ? `— ${n} conflito(s)` : '';
+  $('#hrPdf').disabled = !n;
+  const semAchar = resumos.filter(r => !r.militares);
+  $('#hrResumo').innerHTML = !state.hor.length
+    ? '<div class="vazio">Nenhuma escala ordinária ou diária enviada ainda. Clique em “＋ Adicionar escala ordinária / diária”.</div>'
+    : (n ? `<div class="aviso" style="margin:0"><b>${n} conflito(s)</b> entre as escalas enviadas e as escalas de ISEO salvas (${hrResultado.militaresIseo} militares com ISEO foram procurados).</div>`
+         : `<div class="peq" style="padding:8px 10px;background:#e6f6ea;border:1px solid #a9d9b6;border-radius:8px;color:#14532d">✔ Nenhum conflito encontrado nas ${state.hor.length} escala(s) enviada(s).</div>`)
+      + (semAchar.length ? `<div class="aviso" style="margin:8px 0 0"><b>Atenção:</b> nenhum militar das escalas de ISEO foi encontrado em ${semAchar.map(r => '“' + esc(r.nome) + '”').join(', ')}. Pode ser que ninguém dessa escala tenha ISEO, ou que o programa ainda não reconheça o formato do arquivo.</div>` : '');
+  $('#hrConf').innerHTML = n ? `<table class="hor"><thead><tr><th>Tipo</th><th>Militar</th><th>ISEO</th><th>Escala do dia</th><th>Trecho lido no arquivo</th></tr></thead><tbody>` + conflitos.map(c => `<tr>
+    <td><span class="tipo-c ${c.tipo}">${ROT_CONF[c.tipo]}</span>${c.de ? `<div class="peq">(${c.de === 'gse' ? 'GSE' : c.de === 'dispensa' ? 'dispensa' : 'ordinária'}, sem horário lido)</div>` : ''}</td>
+    <td><b>${esc(c.posto)} ${esc(c.militar)}</b><div class="peq">RG ${esc(c.rg || '—')}</div></td>
+    <td><b>${L.fmtDataBR(c.dataIseo)}</b> · ${esc(c.horarioIseo || 'sem horário')}<div class="peq">${esc(c.escalaIseo)}</div></td>
+    <td>${esc(dataIsoBR(c.dataArq))}${c.horarioArq ? ' · ' + esc(c.horarioArq) : ''}<div class="peq">${esc(c.arquivo)}</div></td>
+    <td class="trecho">${esc(c.trecho)}</td></tr>`).join('') + '</tbody></table>' : '';
+  $('#hrArqTit').textContent = `Arquivos enviados (${state.hor.length})`;
+  $('#hrArquivos').innerHTML = state.hor.length ? `<table class="hor"><thead><tr><th>Arquivo</th><th>Enviado</th><th>Lido</th><th></th></tr></thead><tbody>` + state.hor.map(h => {
+    const r = resumos.find(x => x.id === h.id) || {};
+    return `<tr><td>${esc(h.nome)}</td><td>${h.enviadoEm ? esc(dataHoraBR(h.enviadoEm)) : ''}<div class="peq">${esc(h.enviadoPor || '')}</div></td>
+      <td class="peq">${r.linhas || 0} linhas · ${(r.datas || []).length ? 'dia(s) ' + (r.datas || []).map(x => L.fmtDataBR(x)).join(', ') : 'data não lida'} · ${r.militares || 0} militar(es) com ISEO encontrado(s)</td>
+      <td><button class="mini perigo" data-hrdel="${esc(h.id)}">🗑 Excluir</button></td></tr>`;
+  }).join('') + '</tbody></table>' : '<div class="peq">Nenhum arquivo ainda.</div>';
+}
+async function enviarHorarios(files) {
+  if (!state.admin || !files.length) return;
+  const ok = [], falhas = [];
+  for (const f of files) {
+    try {
+      const linhas = await lerArquivo(f);
+      const texto = L.linhasParaTexto(linhas).slice(0, 150000);
+      const antigo = state.hor.find(x => x.nome === f.name);
+      if (antigo) { await store.deleteHor(antigo.id); state.hor = state.hor.filter(x => x.id !== antigo.id); }
+      const h = { id: novoId(), nome: f.name, enviadoEm: new Date().toISOString(), enviadoPor: (aud.eu && (aud.eu.nome || aud.eu.email)) || '', texto };
+      await store.saveHor(h); state.hor.unshift(h); ok.push(f.name);
+    } catch (err) { falhas.push(`${f.name}: ${err.message}`); }
+  }
+  if (ok.length) auditar('Subiu escala para conferência de horários', ok.join(', '));
+  renderHorarios();
+  if (falhas.length) toast(falhas.join(' | '), 9000);
+  else toast(hrResultado.conflitos.length ? `Lida. ${hrResultado.conflitos.length} conflito(s) no total — veja a tabela.` : 'Lida. Nenhum conflito encontrado.', 6000);
+}
+function ligarHorarios() {
+  if (!$('#cardHorarios')) return;
+  $('#hrAdd').onclick = () => $('#hrArq').click();
+  $('#hrArq').onchange = async ev => { const fs = [...ev.target.files]; ev.target.value = ''; await enviarHorarios(fs); };
+  $('#hrRefazer').onclick = () => { renderHorarios(); toast('Conferido de novo com as escalas de ISEO salvas.'); };
+  $('#hrPdf').onclick = baixarPdfConflitos;
+  $('#hrArquivos').addEventListener('click', async ev => {
+    const id = ev.target.dataset.hrdel; if (!id) return;
+    const h = state.hor.find(x => x.id === id); if (!h) return;
+    if (!(await confirmar(`Excluir o arquivo “${esc(h.nome)}” da conferência de horários?`, 'Excluir'))) return;
+    await store.deleteHor(id); state.hor = state.hor.filter(x => x.id !== id);
+    auditar('Excluiu escala da conferência de horários', h.nome); renderHorarios();
+  });
+}
+async function baixarPdfConflitos() {
+  const { conflitos } = hrResultado;
+  if (!conflitos.length) { toast('Não há conflitos para baixar.'); return; }
+  try {
+    toast('Gerando o PDF…', 2500);
+    const J = await garantirJsPdf();
+    const { BRASAO_PM } = await import('./brasoes.js');
+    const doc = new J({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+    const larg = doc.internal.pageSize.getWidth(), alt = doc.internal.pageSize.getHeight();
+    try { doc.addImage('data:image/png;base64,' + BRASAO_PM.b64, 'PNG', 14, 9, 18, 18 * BRASAO_PM.h / BRASAO_PM.w); } catch (e) { /* sem brasão */ }
+    doc.setTextColor(18, 32, 59);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.text(txtPdf('POLÍCIA MILITAR DO ESPÍRITO SANTO'), 36, 14);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(txtPdf('8º Batalhão - 1ª Companhia'), 36, 19.5);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(txtPdf('CONFERÊNCIA DE HORÁRIOS - CONCOMITÂNCIA COM ISEO'), 36, 27);
+    doc.setDrawColor(190, 200, 215); doc.setLineWidth(0.4); doc.line(14, 31, larg - 14, 31);
+    doc.autoTable({
+      startY: 35, margin: { left: 14, right: 14, bottom: 16 }, theme: 'grid',
+      head: [['Tipo', 'Militar', 'RG', 'ISEO (data e horário)', 'Escala de ISEO', 'Escala do dia (arquivo)', 'Data / horário na escala']],
+      body: conflitos.map(c => [ROT_CONF[c.tipo] + (c.de ? ' (' + (c.de === 'gse' ? 'GSE' : c.de === 'dispensa' ? 'dispensa' : 'ordinária') + ')' : ''), txtPdf(`${c.posto} ${c.militar}`), txtPdf(c.rg || ''), `${L.fmtDataBR(c.dataIseo)}  ${txtPdf(c.horarioIseo || 'sem horário')}`, txtPdf(c.escalaIseo), txtPdf(c.arquivo), txtPdf(dataIsoBR(c.dataArq) + (c.horarioArq ? '  ' + c.horarioArq : ''))]),
+      styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 1.6, lineColor: [215, 222, 233], lineWidth: 0.2, textColor: [30, 40, 60] },
+      headStyles: { fillColor: [31, 56, 100], textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [246, 249, 253] },
+    });
+    const n = doc.getNumberOfPages(), agora = new Date().toLocaleString('pt-BR');
+    for (let p = 1; p <= n; p++) {
+      doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(140, 150, 168);
+      doc.setDrawColor(215, 222, 233); doc.setLineWidth(0.3); doc.line(14, alt - 12, larg - 14, alt - 12);
+      doc.text(txtPdf('GESTÃO ISEO · gerado em ' + agora + ` · ${conflitos.length} conflito(s)`), 14, alt - 7.5);
+      doc.text(`Página ${p} de ${n}`, larg - 14, alt - 7.5, { align: 'right' });
+    }
+    const d = new Date(), pd = x => String(x).padStart(2, '0');
+    await salvarArquivo(doc.output('arraybuffer'), `Conferência de horários - ${pd(d.getDate())}-${pd(d.getMonth() + 1)}-${d.getFullYear()}.pdf`, 'application/pdf');
+  } catch (err) { toast('Não consegui gerar o PDF: ' + err.message, 9000); }
+}
+
 async function baixarPlanilha() {
   const res = resultado();
   if (!res.secoes.length) { toast('Não há militares para baixar com esse filtro.'); return; }
@@ -2178,7 +2290,7 @@ function ligarAuditoria() {
 // =====================================================================
 // Minimizar quadros (1 a 4): fica só o título; lembra a escolha neste navegador
 function ligarMinimizar() {
-  const ids = ['cardEscalas', 'cardCotas', 'cardProg', 'cardRelatorio', 'cardControle', 'cardUsuarios', 'cardAuditoria'];
+  const ids = ['cardEscalas', 'cardCotas', 'cardProg', 'cardRelatorio', 'cardControle', 'cardHorarios', 'cardUsuarios', 'cardAuditoria'];
   let min = {};
   try { min = JSON.parse(localStorage.getItem('iseo:min') || '{}') || {}; } catch (e) {}
   const salvar = () => { try { localStorage.setItem('iseo:min', JSON.stringify(min)); } catch (e) {} };
@@ -2201,7 +2313,7 @@ function ligarMinimizar() {
     aplicar(card, b);
   }
   // ===== menu lateral: uma seção por vez, ou "Expandir todos" =====
-  const SECS = [['cardProg', 'Programação semanal'], ['cardEscalas', 'Escalas adicionadas'], ['cardCotas', 'Cotas de ISEO'], ['cardRelatorio', 'Relatório'], ['cardControle', 'Conferência (E-DOCS)'], ['cardUsuarios', 'Usuários e acessos', 1], ['cardAuditoria', 'Auditoria', 1]];
+  const SECS = [['cardProg', 'Programação semanal'], ['cardEscalas', 'Escalas adicionadas'], ['cardCotas', 'Cotas de ISEO'], ['cardRelatorio', 'Relatório'], ['cardControle', 'Conferência (E-DOCS)'], ['cardHorarios', 'Conferência de horários', 1], ['cardUsuarios', 'Usuários e acessos', 1], ['cardAuditoria', 'Auditoria', 1]];
   let secao = 'cardProg';
   try { secao = localStorage.getItem('iseo:secao') || 'cardProg'; } catch (e) {}
   if (secao !== 'todos' && !SECS.some(s => s[0] === secao)) secao = 'cardProg';
@@ -2216,6 +2328,7 @@ function ligarMinimizar() {
     for (const [card, b] of botoes) aplicar(card, b);
     if (btnTodos) btnTodos.textContent = todos ? '▣ Uma seção por vez' : '⤢ Expandir todos';
     if (state.admin) {
+      carregarHorarios();
       if (todos || efetiva === 'cardUsuarios') carregarUsuarios();
       if (todos || efetiva === 'cardAuditoria') carregarAuditoria();
     }
@@ -2251,7 +2364,7 @@ function pintarUsuario(nome, perfilTxt, email) {
 }
 
 async function iniciar() {
-  ligarEventos(); ligarProg(); ligarUsuarios(); ligarAuditoria();
+  ligarEventos(); ligarProg(); ligarHorarios(); ligarUsuarios(); ligarAuditoria();
   ligarDesfazer();
   ligarMinimizar();
   if (!firebaseConfig) {

@@ -166,7 +166,15 @@
     header#lateral #btnSair { width:auto; }
     body > main { padding:12px 10px 40px; }
   }
-  body:not(.admin) #cardUsuarios, body:not(.admin) #cardAuditoria, body:not(.admin) #menu a[data-admin] { display:none !important; }
+  body:not(.admin) #cardHorarios, body:not(.admin) #cardUsuarios, body:not(.admin) #cardAuditoria, body:not(.admin) #menu a[data-admin] { display:none !important; }
+  table.hor { border-collapse:collapse; width:100%; font-size:13px; }
+  table.hor th { background:#1f3864; color:#fff; padding:6px 8px; text-align:left; font-weight:600; }
+  table.hor td { border-bottom:1px solid #dfe5ef; padding:6px 8px; vertical-align:top; text-align:left; }
+  table.hor .trecho { color:#7a889f; font-size:11px; max-width:260px; overflow-wrap:anywhere; }
+  .tipo-c { display:inline-block; padding:2px 9px; border-radius:10px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .tipo-c.ordinaria { background:#dbe8fb; color:#1c4a9c; } .tipo-c.gse { background:#ead9fa; color:#6a2fa8; }
+  .tipo-c.dispensa { background:#fbdcdc; color:#a32020; } .tipo-c.verificar { background:#fff0c9; color:#8a5a00; }
+  #menu a .bdg { margin-left:auto; background:#d93025; color:#fff; border-radius:10px; padding:0 7px; font-size:11px; font-weight:700; line-height:18px; }
   table.usu, table.aud { border-collapse:collapse; width:100%; font-size:13px; }
   table.usu th, table.aud th { background:var(--azul); color:#fff; padding:6px 8px; text-align:left; }
   table.usu td, table.aud td { border-bottom:1px solid var(--borda); padding:6px 8px; vertical-align:top; text-align:left; }
@@ -452,8 +460,22 @@
     <div id="tabelaControle"></div>
   </section>
 
+  <section class="card" id="cardHorarios">
+    <h2>6. Conferência de horários <span class="peq">— concomitância com GSE, escala ordinária e dispensa</span> <span class="peq" id="hrTit"></span></h2>
+    <p class="peq" style="margin:0 0 8px"><b>Versão de teste (só administrador).</b> Suba a escala ordinária ou diária. O programa procura nela os militares que estão nas escalas de ISEO já salvas e avisa quando o horário bate com a escala ordinária, com a GSE (escala extra) ou quando o militar está de dispensa.</p>
+    <div class="barra">
+      <button class="prim" id="hrAdd">＋ Adicionar escala ordinária / diária</button>
+      <input type="file" id="hrArq" accept=".pdf,.docx,.xlsx,.xls,.csv" multiple hidden>
+      <button id="hrRefazer" title="Confere de novo, com as escalas de ISEO que estão salvas agora">↻ Conferir de novo</button>
+      <button id="hrPdf" title="Baixa os conflitos em PDF">📄 PDF dos conflitos</button>
+    </div>
+    <div id="hrResumo" style="margin:10px 0 6px"></div>
+    <div class="rolagem" id="hrConf"></div>
+    <details style="margin-top:12px"><summary class="peq" style="cursor:pointer" id="hrArqTit">Arquivos enviados</summary><div id="hrArquivos" style="margin-top:8px"></div></details>
+  </section>
+
   <section class="card" id="cardUsuarios">
-    <h2>6. Usuários e acessos <span id="tituloUsu" class="peq"></span></h2>
+    <h2>7. Usuários e acessos <span id="tituloUsu" class="peq"></span></h2>
     <div class="subbox">
       <div class="subtit">Criar um novo acesso</div>
       <div class="linha-form">
@@ -469,7 +491,7 @@
   </section>
 
   <section class="card" id="cardAuditoria">
-    <h2>7. Auditoria — quem mexeu no programa <span id="tituloAud" class="peq"></span></h2>
+    <h2>8. Auditoria — quem mexeu no programa <span id="tituloAud" class="peq"></span></h2>
     <div class="barra">
       <label>De <input type="date" id="audDe"></label>
       <label>Até <input type="date" id="audAte"></label>

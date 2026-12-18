@@ -1116,3 +1116,103 @@ export function resumirProgramacao({ prog, seg, escalas, cotasDoMes, calc, taxas
   });
   return { dias, porDia, meses, avisos, totalSemana: dias.reduce((s, d) => ({ mil: s.mil + ((porDia[d] || {}).mil || 0), vrte: s.vrte + ((porDia[d] || {}).vrte || 0) }), { mil: 0, vrte: 0 }) };
 }
+
+// =====================================================================
+// CONFERÊNCIA DE HORÁRIOS — concomitância da escala ordinária/diária (com GSE e dispensas) com as escalas de ISEO
+// Lê o texto do arquivo (linhas de células), acha os militares que têm ISEO (pelo RG ou pelo nome completo),
+// descobre em que parte do documento cada um está (ordinária, GSE, dispensa) e compara datas e horários.
+// =====================================================================
+const dMais = (isoStr, n) => { const d = new Date(isoStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const diaNum = isoStr => Math.floor(Date.parse(isoStr + 'T00:00:00Z') / 86400000);
+const RE_DISP = /\b(DISPENS\w*|AFASTAD\w*|FERIAS|LICENCA\w*|ATESTAD\w*|LTS|LUTO|NUPCIAS|DISPENSA MEDICA|RESTRICAO|BAIXAD\w*)\b/;
+const RE_GSE = /\bGSE\b|\bESCALA EXTRA\b|\bSERVICO EXTRA\w*\b|\bEXTRA\b/;
+const RE_ORD = /\b(ORDINARI\w*|EXPEDIENTE|PLANTAO|SERVICO|ESCALA DE SERVICO|GUARDA|PATRULHAMENTO|FORCA E PRESENCA)\b/;
+// "18h às 02h" / "18h30 às 02h30" -> [início, fim] em minutos (fim passa de 1440 se vira a meia-noite)
+export function intervaloHorario(h) {
+  const m = String(h || '').match(/(\d{1,2})h(\d{2})?\s*(?:às|as|-)\s*(\d{1,2})h(\d{2})?/i);
+  if (!m) return null;
+  const ini = +m[1] * 60 + (+m[2] || 0); let fim = +m[3] * 60 + (+m[4] || 0);
+  if (fim <= ini) fim += 1440;
+  return [ini, fim];
+}
+export function analisarConcomitancia(arquivos, escalas) {
+  // 1) índice dos militares que têm ISEO
+  const entradasIseo = [];
+  for (const e of escalas || []) for (const x of e.entradas || []) {
+    if (!x.data) continue;
+    const rgD = String(x.rg || '').replace(/\D/g, ''), nomeN = norm(x.nome || '');
+    const it = { x, e, rgD, nomeN, chave: rgD || nomeN };
+    entradasIseo.push(it);
+  }
+  const iseoPor = new Map(); // chave do militar -> entradas de ISEO
+  for (const it of entradasIseo) { if (!iseoPor.has(it.chave)) iseoPor.set(it.chave, []); iseoPor.get(it.chave).push(it); }
+  const militares = new Map(); // chave -> {rgD, nomeN, nome, posto}
+  for (const it of entradasIseo) if (!militares.has(it.chave)) militares.set(it.chave, { chave: it.chave, rgD: it.rgD, nomeN: it.nomeN, nome: it.x.nome, posto: it.x.posto || it.x.postoOrig || '', rg: it.x.rg || '' });
+  const rgsConhecidos = new Map(), nomesConhecidos = [];
+  for (const m of militares.values()) { if (m.rgD.length >= 4) rgsConhecidos.set(m.rgD, m); if (m.nomeN.split(' ').length >= 2) nomesConhecidos.push(m); }
+
+  const conflitos = [], resumos = [];
+  const vistos = new Set();
+  for (const arq of arquivos || []) {
+    const linhas = typeof arq.texto === 'string' ? textoParaLinhas(arq.texto) : (arq.linhas || []);
+    const txt = c => c.join(' ').replace(/\s+/g, ' ').trim();
+    const todas = linhas.map(txt);
+    let anoRef = 0;
+    for (const t of todas) { const d = extrairDatas(t, 0, true); if (d.length) { anoRef = +d[0].slice(0, 4); break; } }
+    if (!anoRef) anoRef = new Date().getFullYear();
+    let dataAtual = '', horAtual = '', secao = 'ordinaria';
+    const achados = new Set(), datasArq = new Set();
+    todas.forEach((t, i) => {
+      if (!t) return;
+      const limpo = t.replace(/(\d)\.(?=\d)/g, '$1').replace(/(\d)-(?=\d\b)/g, '$1');
+      const N = ' ' + norm(t) + ' ';
+      // quem aparece nesta linha?
+      const noLinha = new Map();
+      for (const d of limpo.match(/\d{4,9}/g) || []) { const m = rgsConhecidos.get(d); if (m) noLinha.set(m.chave, m); }
+      for (const m of nomesConhecidos) if (!noLinha.has(m.chave) && N.includes(' ' + m.nomeN + ' ')) noLinha.set(m.chave, m);
+      const datas = IGNORAR_DATA.test(norm(t)) ? [] : extrairDatas(t, anoRef);
+      const hor = horarioDoTexto(t.replace(/\b24(?=\s*(?:h|:00)\b)/gi, '00')); // "12h às 24h" = até meia-noite
+      if (!noLinha.size) { // linha de título / seção
+        if (datas.length === 1) { dataAtual = datas[0]; datasArq.add(dataAtual); }
+        const n = norm(t);
+        if (RE_DISP.test(n)) secao = 'dispensa'; else if (RE_GSE.test(n)) secao = 'gse'; else if (RE_ORD.test(n)) secao = 'ordinaria';
+        if (hor) horAtual = hor;
+        return;
+      }
+      // linha com militar(es) que têm ISEO
+      const n = norm(t);
+      let tipo = secao;
+      if (RE_DISP.test(n)) tipo = 'dispensa'; else if (RE_GSE.test(n)) tipo = 'gse';
+      const dLinha = datas.length ? datas : (dataAtual ? [dataAtual] : []);
+      if (datas.length === 1 && !dataAtual) { dataAtual = datas[0]; }
+      const h = hor || horAtual;
+      for (const m of noLinha.values()) {
+        achados.add(m.chave);
+        for (const it of iseoPor.get(m.chave) || []) {
+          const dI = it.x.data;
+          let achou = null;
+          if (tipo === 'dispensa') {
+            const ini = dLinha[0], fim = dLinha[dLinha.length - 1];
+            if (ini && dI >= ini && dI <= fim) achou = { tipo: 'dispensa', dataArq: ini === fim ? ini : `${ini} a ${fim}`, horarioArq: '' };
+          } else {
+            const dd = dLinha[0];
+            if (!dd || Math.abs(diaNum(dI) - diaNum(dd)) > 1) continue;
+            const ivA = intervaloHorario(h), ivI = intervaloHorario(it.x.horario);
+            if (ivA && ivI) {
+              const a0 = diaNum(dd) * 1440 + ivA[0], a1 = diaNum(dd) * 1440 + ivA[1];
+              const i0 = diaNum(dI) * 1440 + ivI[0], i1 = diaNum(dI) * 1440 + ivI[1];
+              if (a0 < i1 && i0 < a1) achou = { tipo, dataArq: dd, horarioArq: h };
+            } else if (dI === dd) achou = { tipo: 'verificar', dataArq: dd, horarioArq: h || '(horário não lido)', de: tipo };
+          }
+          if (!achou) continue;
+          const k = [arq.id || arq.nome, m.chave, it.e.id, dI, it.x.horario, achou.tipo, achou.dataArq, i].join('|');
+          if (vistos.has(k)) continue; vistos.add(k);
+          conflitos.push({ ...achou, arquivo: arq.nome, arquivoId: arq.id || '', militar: m.nome, posto: m.posto, rg: m.rg, dataIseo: dI, horarioIseo: it.x.horario || '', escalaIseo: it.e.nome, escalaId: it.e.id, cotaId: it.e.cotaId || '', trecho: t.slice(0, 170) });
+        }
+      }
+    });
+    resumos.push({ id: arq.id || '', nome: arq.nome, linhas: todas.filter(Boolean).length, datas: [...datasArq].filter(Boolean).sort(), militares: achados.size });
+  }
+  conflitos.sort((a, b) => a.dataIseo.localeCompare(b.dataIseo) || a.militar.localeCompare(b.militar));
+  return { conflitos, resumos, militaresIseo: militares.size };
+}
