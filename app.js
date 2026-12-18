@@ -2147,12 +2147,23 @@ function ligarMinimizar() {
   mostrar();
 }
 
+// Cartão da pessoa logada, no rodapé do menu: letra inicial, nome e perfil.
+function pintarUsuario(nome, perfilTxt, email) {
+  const card = $('#usrCard'); if (!card) return;
+  if (!nome) { card.style.display = 'none'; return; }
+  const ini = (String(nome).trim().match(/[A-Za-zÀ-ÿ0-9]/) || ['?'])[0];
+  $('#avatar').textContent = ini;
+  $('#usuario').textContent = nome; $('#usuario').title = email || '';
+  $('#usrPerfil').textContent = perfilTxt; $('#usrPerfil').style.display = perfilTxt ? '' : 'none';
+  card.style.display = 'flex';
+}
+
 async function iniciar() {
   ligarEventos(); ligarProg(); ligarUsuarios(); ligarAuditoria();
   ligarDesfazer();
   ligarMinimizar();
   if (!firebaseConfig) {
-    $('#modo').textContent = 'Dados salvos neste navegador';
+    $('#modo').textContent = 'Dados salvos neste navegador'; $('#statusBox').classList.add('local');
     const status = (est, quando) => {
       const el = $('#nuvem'); if (!el) return;
       const hora = quando ? new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -2167,7 +2178,7 @@ async function iniciar() {
     await carregar(); renderTudo();
     return;
   }
-  $('#modo').textContent = 'Dados compartilhados (Firebase)';
+  $('#modo').textContent = 'Dados compartilhados na nuvem'; $('#statusBox').title = 'Os dados ficam no Firebase: o que uma pessoa altera aparece para todas.';
   $('#principal').querySelectorAll('section').forEach(s => (s.style.display = 'none'));
   $('#bloqueio').style.display = '';
   try {
@@ -2233,17 +2244,16 @@ async function iniciar() {
     const admin = !!perfil && perfil.perfil === 'admin';
     state.admin = admin; document.body.classList.toggle('admin', admin);
     aud.eu = { uid: user.uid, email: user.email || '', nome: (perfil && perfil.nome) || '' };
-    $('#usuario').textContent = `${aud.eu.nome || user.email}${admin ? ' · administrador' : ''}`; $('#usuario').title = user.email || '';
+    pintarUsuario(aud.eu.nome || user.email, admin ? 'Administrador' : 'Usuário', user.email);
     tela('');
     await carregar(); renderTudo();
     store.ouvir(aoMudarRemoto);
-    const n = $('#nuvem'); if (n) { n.textContent = '☁ dados compartilhados'; n.title = 'Os dados ficam no Firebase: o que uma pessoa altera aparece para todas.'; n.style.display = ''; }
     auditar(motivo || 'Entrou no sistema'); atualizarMenu();
   };
   A.onAuthStateChanged(auth, async user => {
     store.parar(); clearTimeout(tRemoto);
     $('#btnSair').style.display = user ? '' : 'none';
-    $('#usuario').textContent = user ? user.email : '';
+    if (user) pintarUsuario(user.email, '', user.email); else pintarUsuario('', '', '');
     $('#loginSenha').value = '';
     if (!user) { aud.eu = null; state.admin = false; document.body.classList.remove('admin'); tela('login'); return; }
     try {

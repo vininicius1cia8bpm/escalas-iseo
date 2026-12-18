@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão ISEO</title>
+<style>
+  :root { --azul:#1f3a5f; --azul2:#2f5d9b; --cinza:#f2f4f7; --borda:#d5dae1; --verm:#c62828; --verde:#2e7d32; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Segoe UI, Roboto, Arial, sans-serif; background:var(--cinza); color:#1b1f24; }
+  header { background:var(--azul); color:#fff; padding:12px max(20px, calc((100% - 1200px) / 2 + 12px)); display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header .badge { font-size:12px; background:rgba(255,255,255,.18); padding:4px 10px; border-radius:12px; }
+  main { width:100%; max-width:1200px; margin:16px auto; padding:0 12px 40px; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+  main > * { min-width:0; max-width:100%; }
+  html { overflow-x:hidden; }
+  .card { background:#fff; border:1px solid var(--borda); border-radius:10px; padding:16px; }
+  .card h2 { margin:0 0 12px; font-size:16px; color:var(--azul); display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; }
+  .card h2 .btn-min { margin-left:auto; font-weight:400; }
+  .card.min > :not(h2) { display:none !important; }
+  .card.min h2 { margin-bottom:0; }
+  .card.min h2 .peq { flex:1; }
+  .btn-min-todos { margin-top:8px; }
+  .subbox { background:#f4f7fb; border:1px solid #c9d3e0; border-left:4px solid var(--azul); border-radius:8px; padding:10px 12px; margin:0 0 12px; }
+  .subbox .subtit { font-weight:700; color:var(--azul); margin:0 0 8px; font-size:14px; }
+  #boxAntigos { background:#fff8e6; border-color:#e6cf8f; border-left-color:#c99a1a; }
+  #boxAntigos .subtit { color:#7a5a05; }
+  .barra { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  button, .btn { font:inherit; border:1px solid var(--azul2); background:#fff; color:var(--azul2); padding:7px 14px; border-radius:7px; cursor:pointer; }
+  button.prim { background:var(--azul2); color:#fff; }
+  button.perigo { border-color:var(--verm); color:var(--verm); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.mini { padding:2px 8px; font-size:12px; }
+  /* botões de ação dentro da tabela de cotas (subdividir, acrescentar, excluir remessa) */
+  button.acao { display:inline-flex; align-items:center; justify-content:center; gap:5px; font-size:11.5px; line-height:1.2; padding:4px 10px; border-radius:999px; border:1px solid #b9c8e8; background:#f2f6ff; color:#27498f; white-space:nowrap; transition:background .15s, border-color .15s; }
+  button.acao:hover { background:#e1ebff; border-color:#7f9bd6; }
+  button.acao .ic { font-size:12px; opacity:.85; }
+  button.acao.mais { background:#f1faf3; border-color:#a9d6b4; color:#1d6b35; }
+  button.acao.mais:hover { background:#dff3e5; border-color:#6fbd86; }
+  button.acao.sai { padding:1px 7px; border-color:#e3b1b1; background:#fff5f5; color:#b3261e; }
+  button.acao.sai:hover { background:#fde3e3; border-color:#d98585; }
+  .acoes { display:flex; flex-direction:column; gap:5px; align-items:center; margin-top:6px; }
+  /* subdivisão por carga horária: 3 colunas lado a lado (compacto) */
+  .sub { position:relative; width:190px; box-sizing:border-box; margin:5px auto 0; padding:5px 6px; background:#f7f9fd; border:1px solid #dbe3f2; border-radius:8px; text-align:center; }
+  .sub-x { position:absolute; top:3px; right:4px; font-size:10px; padding:0 6px; }
+  .sub-t { font-size:9.5px; font-weight:600; color:#5a6b8c; text-transform:uppercase; letter-spacing:.3px; margin-bottom:3px; line-height:1.2; }
+  .sub-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
+  .sub-c { display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .sub-h { font-size:11px; font-weight:600; color:#344; }
+  input.entra::-webkit-outer-spin-button, input.entra::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  input.entra[type=number] { -moz-appearance:textfield; appearance:textfield; }
+  .sub-in { width:52px; box-sizing:border-box; text-align:center; padding:2px 3px; border-radius:6px; font-size:13px; }
+  .sub-r { font-size:9.5px; color:#667; white-space:nowrap; }
+  .sub-soma { margin-top:4px; padding-top:3px; border-top:1px dashed #cfd8ea; font-size:11px; display:flex; justify-content:center; align-items:center; gap:6px; flex-wrap:wrap; }
+  .sub-st { font-size:10px; border-radius:999px; padding:1px 7px; }
+  .sub-st.falta { background:#fff1e0; color:#a35200; }
+  .sub-st.passou { background:#fde3e3; color:#b3261e; }
+  .sub-st.ok { background:#e3f5e7; color:#1d6b35; }
+  .lote-linha { display:flex; align-items:center; justify-content:center; gap:6px; }
+  .lote-linha .lote-tag { margin:0; }
+  .acoes-linha { display:flex; gap:5px; justify-content:center; margin-top:5px; }
+  .acoes-linha button.acao { font-size:11px; padding:3px 9px; }
+  #tabelaCotas thead th:not(:first-child) { min-width:190px; }
+  #tabelaCotas th:first-child { min-width:150px; }
+  .lote-tag { display:inline-block; font-size:10.5px; font-weight:600; letter-spacing:.3px; text-transform:uppercase; color:#5a6b8c; background:#eef2fa; border-radius:999px; padding:1px 8px; margin-bottom:3px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border:1px solid var(--borda); padding:6px 8px; text-align:center; }
+  th { background:#e8edf4; }
+  td.esq { text-align:left; }
+  /* Programação semanal */
+  table.prog { border-collapse:separate; border-spacing:4px; width:100%; min-width:1220px; table-layout:fixed; }
+  table.prog th { color:#fff; background:var(--azul); padding:6px 4px; font-size:13px; border-radius:6px; text-align:center; }
+  table.prog th.verm { background:var(--verm); }
+  table.prog th.hoje { outline:3px solid #f9a825; }
+  table.prog th small { display:block; font-weight:400; font-size:11px; }
+  table.prog td { vertical-align:top; padding:0; }
+  .pc { border:1px solid var(--borda); border-radius:6px; padding:5px; background:#fff; display:grid; gap:3px; }
+  .pc.cheia { border:2px solid var(--azul); background:#b9d4f3; padding:4px; box-shadow:0 1px 4px rgba(31,58,95,.35); }
+  .pc.cheia .pc-t { background:var(--azul); color:#fff; border-radius:4px; padding:1px 4px; text-align:center; }
+  .pc.cheia .pc-t::after { content:' ✔'; }
+  .pc-t { font-weight:700; font-size:11px; color:var(--azul); letter-spacing:.3px; }
+  .pc input, .pc select { width:100%; font-size:12px; padding:2px 4px; min-width:0; }
+  .pc { grid-template-columns:minmax(0,1fr); }
+  .pr { min-width:0; display:grid; grid-template-columns:66px minmax(0,1fr); align-items:center; gap:4px; font-size:10.5px; color:#334; margin:0; }
+  .pr > span { font-weight:600; line-height:1.1; text-align:left; }
+  .pc .pr > input, .pc .pr > select { width:100%; min-width:0; box-sizing:border-box; height:24px; text-align:left; }
+  .pc .pr > input[type=number] { text-align:left; }
+  button.pc-apagar { font-size:11px; font-weight:600; padding:4px 6px; border-radius:6px; border:1px solid #eba9a4; background:#fde8e6; color:#b3261e; width:100%; margin-top:2px; }
+  button.pc-apagar:hover:not(:disabled) { background:#fbd5d1; }
+  button.pc-apagar:disabled { opacity:.35; }
+  .pr-hr { font-size:10px; color:#667; }
+  .pr-hr select { padding:1px 2px; }
+  .pc-n label { font-size:10px; color:#556; display:block; }
+  /* barra de botões do card 1 (Escalas adicionadas) */
+  #cardEscalas > .barra { gap:6px; padding:8px 10px; background:#f3f6fb; border:1px solid #e1e8f3; border-radius:12px; }
+  #cardEscalas > .barra button, #cardEscalas > .barra label.btn { white-space:nowrap; font-size:12.5px; font-weight:600; line-height:1; padding:9px 12px; border-radius:8px; border:1px solid #d3dcea; background:#fff; color:#2b4a7a; box-shadow:0 1px 1px rgba(31,58,95,.06); transition:background .12s,border-color .12s; }
+  #cardEscalas > .barra button:hover:not(:disabled), #cardEscalas > .barra label.btn:hover { filter:brightness(.96); border-color:#9db6dd; }
+  #cardEscalas > .barra button:active { transform:translateY(1px); box-shadow:none; }
+  #cardEscalas #btnAdd { background:var(--azul2); border-color:var(--azul2); color:#fff; }
+  #cardEscalas #btnExcluir { background:#fde8e6; border-color:#eba9a4; color:#b3261e; }
+  #cardEscalas #btnIdCotas { background:#efe6fb; border-color:#c9b3ec; color:#5b2f9e; margin-left:6px; }
+  #cardEscalas #btnAtualizar { background:#e3f0ff; border-color:#a9c9f2; color:#1c4f94; }
+  #cardEscalas #btnRepet { background:#fff1db; border-color:#f0c98a; color:#8a5200; }
+  #cardEscalas #btnRestaurar { background:#e1f5e6; border-color:#9fd3ad; color:#1d6b35; margin-left:6px; }
+  #cardEscalas #btnCopia { background:#e1f5e6; border-color:#9fd3ad; color:#1d6b35; }
+  #cardEscalas #btnAntig { background:#e0f4f4; border-color:#94d2d2; color:#0f5f63; margin-left:6px; }
+  #cardEscalas #btnAntigEd { background:#e0f4f4; border-color:#94d2d2; color:#0f5f63; }
+  #listaEscalas.oculta { display:none; }
+  #cardEscalas button.btn-lista { white-space:nowrap; font-size:12.5px; font-weight:600; padding:8px 14px; border-radius:8px; background:#eef3fb; border:1px solid #c5d3ea; color:#2b4a7a; }
+  #cardEscalas button.btn-lista:hover { background:#dde8f8; }
+  /* ===== Layout com menu lateral (uma seção por vez) ===== */
+  body { display:grid; grid-template-columns:250px minmax(0,1fr); align-items:start; min-height:100vh; }
+  header#lateral { grid-column:1; position:sticky; top:0; height:100vh; overflow-y:auto; background:#ffffff; color:#2c3a55; border-right:1px solid #e1e8f2; box-shadow:2px 0 10px rgba(20,40,80,.05); padding:0; display:flex; flex-direction:column; align-items:stretch; gap:0; flex-wrap:nowrap; }
+  header#lateral .marca { padding:20px 20px 16px; border-bottom:1px solid rgba(20,40,80,.1); }
+  header#lateral h1 { font-family:Georgia, 'Times New Roman', serif; font-size:21px; font-weight:700; margin:0; flex:none; letter-spacing:.2px; color:#12203b; }
+  header#lateral .marca-sub { font-family:Consolas, 'Courier New', monospace; font-size:10px; letter-spacing:1.6px; color:#7384a0; margin-top:6px; }
+  #menu { display:flex; flex-direction:column; padding:10px 0; }
+  #menu a { display:flex; align-items:baseline; gap:10px; padding:11px 20px; color:#2c3a55; text-decoration:none; font-size:14px; cursor:pointer; border-left:3px solid transparent; }
+  #menu a .n { font-family:Consolas, 'Courier New', monospace; font-size:10.5px; color:#94a3b8; }
+  #menu a:hover { background:rgba(20,40,80,.05); }
+  #menu a.ativo { background:rgba(47,111,219,.12); border-left-color:#2f6fdb; color:#12203b; font-weight:600; }
+  #menu a.ativo .n { color:#2f6fdb; }
+  button.menu-todos { margin:6px 16px 0; padding:9px 12px; border-radius:8px; border:1px dashed #b4c3dc; background:transparent; color:#2c3a55; font-size:13px; font-weight:600; }
+  button.menu-todos:hover { background:rgba(20,40,80,.05); }
+  header#lateral .rodape { margin-top:auto; padding:16px 16px 18px; display:flex; flex-direction:column; align-items:stretch; gap:12px; border-top:1px solid rgba(20,40,80,.1); }
+  header#lateral .usr { display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:12px; background:#f2f6fc; border:1px solid #dbe5f3; }
+  header#lateral .avatar { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:linear-gradient(135deg,#2f6fdb,#3fb8a0); color:#fff; font-weight:700; font-size:15px; text-transform:uppercase; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  header#lateral .usr-txt { display:flex; flex-direction:column; min-width:0; line-height:1.3; }
+  header#lateral .usr-txt b { color:#12203b; font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  header#lateral .usr-txt small { color:#2f6fdb; font-size:11px; letter-spacing:.4px; }
+  header#lateral .status { display:flex; align-items:center; gap:8px; padding:0 4px; font-size:11.5px; color:#51627f; }
+  header#lateral .status .dot { flex:none; width:8px; height:8px; border-radius:50%; background:#3fd08f; box-shadow:0 0 0 3px rgba(63,208,143,.18); }
+  header#lateral .status.local .dot { background:#f0b429; box-shadow:0 0 0 3px rgba(240,180,41,.18); }
+  header#lateral .badge { font-size:11px; background:none; padding:0 4px; color:#51627f; }
+  header#lateral #btnSair { width:100%; display:flex; align-items:center; justify-content:center; gap:7px; background:#ffffff; color:#2c3a55; border:1px solid #c5d3ea; border-radius:9px; padding:8px 12px; font-size:13px; font-weight:600; }
+  header#lateral #btnSair:hover { background:#fdeaea; border-color:#e57373; color:#a82323; }
+  body > main { grid-column:2; max-width:1300px; width:100%; margin:0; padding:16px 22px 50px; }
+  body:not(.todos) #principal > section.card[data-nav]:not(.ativa) { display:none; }
+  body:not(.todos) .card h2 .btn-min { display:none; }
+  body:not(.todos) #cardMes { position:sticky; top:0; z-index:20; box-shadow:0 2px 6px rgba(31,58,95,.12); }
+  body:not(.todos) #cardMes .barra .peq { display:none; }
+  body:has(#bloqueio:not([style*="none"])) #menu, body:has(#bloqueio:not([style*="none"])) #btnTodos { display:none; }
+  @media (max-width:860px) {
+    body { display:block; }
+    header#lateral { position:static; height:auto; }
+    header#lateral .marca { padding:12px 16px 8px; }
+    #menu { flex-direction:row; overflow-x:auto; padding:0 8px; }
+    #menu a { white-space:nowrap; padding:10px 12px; border-left:0; border-bottom:3px solid transparent; }
+    #menu a.ativo { border-bottom-color:#2f6fdb; }
+    button.menu-todos { margin:8px 16px; }
+    header#lateral .rodape { flex-direction:row; flex-wrap:wrap; align-items:center; padding:8px 16px; margin-top:0; gap:10px; }
+    header#lateral .usr { padding:6px 10px; }
+    header#lateral #btnSair { width:auto; }
+    body > main { padding:12px 10px 40px; }
+  }
+  body:not(.admin) #cardUsuarios, body:not(.admin) #cardAuditoria, body:not(.admin) #menu a[data-admin] { display:none !important; }
+  table.usu, table.aud { border-collapse:collapse; width:100%; font-size:13px; }
+  table.usu th, table.aud th { background:var(--azul); color:#fff; padding:6px 8px; text-align:left; }
+  table.usu td, table.aud td { border-bottom:1px solid var(--borda); padding:6px 8px; vertical-align:top; text-align:left; }
+  table.aud td.q { white-space:nowrap; color:#445; }
+  .sit { display:inline-block; padding:2px 9px; border-radius:10px; font-size:12px; font-weight:600; }
+  .sit.ativo { background:#e1f5e6; color:#1d6b35; } .sit.troca { background:#fff1db; color:#8a5200; } .sit.bloq { background:#fde8e6; color:#b3261e; }
+  table.usu button { font-size:12px; padding:4px 9px; margin:1px 2px 1px 0; }
+  .pc-cl { font-size:10px; color:#556; display:block; }
+  .pc select.pc-c { font-weight:700; background:#fff3cd; border:2px solid #f0ad4e; border-radius:6px; cursor:pointer; padding:4px; }
+  .pc select.pc-c.ok { background:#dff0d8; border-color:var(--verde); color:#14532d; }
+  .pc-v { font-size:11px; color:var(--verde); font-weight:600; min-height:14px; }
+  td.progTot { background:#e7ecf3; border-radius:6px; padding:6px 4px; text-align:center; font-size:12px; font-weight:700; }
+  .progAviso { color:var(--verm); font-size:12px; margin:2px 0; }
+  table.progRes { border-collapse:collapse; width:100%; font-size:13px; }
+  table.progRes th, table.progRes td { border:1px solid var(--borda); padding:4px 6px; text-align:center; }
+  table.progRes th { background:var(--azul); color:#fff; }
+  table.progRes td:first-child { text-align:left; }
+  table.progRes tr.tot td { background:#e7ecf3; font-weight:700; }
+  .neg { color:var(--verm); font-weight:700; }
+  .rolagem { overflow-x:auto; max-width:100%; }
+  .vazio { color:#667; padding:14px; text-align:center; }
+  .seg { display:inline-flex; border:1px solid var(--azul2); border-radius:7px; overflow:hidden; }
+  .seg label { padding:7px 14px; cursor:pointer; color:var(--azul2); }
+  .seg input { display:none; }
+  .seg input:checked + span { background:var(--azul2); color:#fff; }
+  .seg span { display:block; margin:-7px -14px; padding:7px 14px; }
+  input[type=text], input[type=number], input[type=month], input[type=date], select { font:inherit; padding:6px 8px; border:1px solid var(--borda); border-radius:6px; }
+  td input { width:100%; }
+  .sec-titulo { background:var(--azul); color:#fff; padding:6px 10px; border-radius:6px 6px 0 0; font-weight:600; display:flex; justify-content:space-between; }
+  .sec { margin-bottom:16px; }
+  .aviso { background:#fff4e5; border:1px solid #f0c27b; padding:8px 10px; border-radius:6px; margin:8px 0; font-size:13px; }
+  .erro { color:var(--verm); } .ok { color:var(--verde); }
+  .sem-nf { background:#fff4e5; }
+  tr.grupo.g0 td { background:#fde2e2; } tr.grupo.g1 td { background:#e3effd; } tr.grupo.g2 td { background:#e6f4e1; } tr.grupo.g3 td { background:#fff0c9; }
+  tr.cab-sec td { background:#3a4a63 !important; color:#fff; font-weight:700; text-align:left; padding:5px 10px; }
+  tr.grupo.g-ini td { border-top:3px solid #7a7a7a; }
+  button.perigo-mini { border-color:#c62828; color:#c62828; background:#fff; margin-top:3px; }
+  .acoes-sim { margin-top:4px; }
+  .selo-grupo { font-size:11px; font-weight:700; color:#444; margin-bottom:2px; }
+  td.c-igual, span.c-igual { background:#cfe8c8 !important; } td.c-so, span.c-so { background:#ffe08a !important; } td.c-falta { color:#aaa; text-align:center; }
+  tr.repet td { background:#fde2e2; }
+  .nota-rep { font-size:11px; color:#7a6a3a; margin-top:2px; }
+  .rep-id { color:var(--verm); font-weight:600; } .rep-sem { color:#a15c00; font-weight:600; }
+  tr.marcada td { background:#eaf2fd; }
+  tr.marcada td:first-child { box-shadow: inset 5px 0 0 var(--azul2); }
+  .inclui-btn { font-size:10px; padding:1px 6px; margin-top:3px; border:1px solid var(--azul2); background:#fff; color:var(--azul2); border-radius:10px; cursor:pointer; font-weight:400; }
+  .inclui { font-size:10px; font-weight:400; color:#667; line-height:1.2; margin-top:2px; }
+  /* conferência E-DOCS: linhas separadas por traço escuro; guarnições compactas */
+  #tabelaControle tbody tr td { border-bottom: 2px solid #6f7f93; }
+  .gu-linha { display:flex; align-items:center; gap:4px; margin-top:3px; padding:2px 4px; font-size:11px; border:1px dashed #c9b458; border-radius:5px; background:#fffbe6; }
+  .gu-linha.gu-ok { background:#e8f6e8; border-color:#7fbf7f; }
+  .gu-linha input { padding:2px 4px; font-size:12px; min-width:0; flex:1; width:96px; }
+  .gu-linha .mini { padding:1px 6px; font-size:11px; }
+  .gu-main { display:flex; align-items:center; gap:4px; font-size:11px; font-weight:700; color:#555; }
+  .gu-main input { flex:1; }
+  .gu-mil { padding:2px 0; line-height:1.25; }
+  .gu-mil + .gu-mil { border-top:1px dashed #9aa7b5; margin-top:3px; padding-top:4px; }
+  .gu-mil.gu-ok b { color:#1e7b34; }
+  tr.cota-dif td { background:#fff0b3; }
+  tr.cota-dif select[data-a="cota"] { outline:2px solid #e08a00; background:#fff; font-weight:600; }
+  .cota-dif-tag { color:#a15c00; font-weight:600; margin-top:3px; }
+  .aviso-cotas { background:#fff0b3; border:1px solid #e0b000; border-radius:7px; padding:7px 10px; margin-bottom:8px; font-size:13px; }
+  input.entra { background:#fff8c5; border:2px solid #d4a800 !important; font-weight:700; }
+  .chip { margin:2px 4px 2px 0; padding:3px 10px; font-size:12px; border-radius:14px; }
+  .chip.ativo { background:var(--azul2); color:#fff; }
+  .dazul { color:#0070c0; } .dverm { color:#e00000; }
+  .legdata { margin:2px 0 10px; } .legdata b { font-size:13px; }
+  td.bg-ok { background:#e2f0d9; } td.bg-neg { background:#fbd5d5; }
+  td.cel-vrte.bg-ok { background:#a9d08e; } td.cel-vrte.bg-neg { background:#f19a9a; }
+  .neg { color:var(--verm); font-weight:700; } .zero { color:var(--verde); font-weight:700; }
+  .peq { font-size:12px; color:#556; }
+  dialog { border:1px solid var(--borda); border-radius:10px; padding:18px; max-width:900px; width:94vw; }
+  dialog::backdrop { background:rgba(0,0,0,.4); }
+  .linha-form { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; align-items:end; }
+  .linha-form label { display:grid; gap:3px; font-size:13px; }
+  pre { background:#f6f8fa; padding:8px; max-height:220px; overflow:auto; font-size:12px; white-space:pre-wrap; }
+  label.rotbtn { display:inline-block; cursor:pointer; user-select:none; }
+  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#222; color:#fff; padding:10px 18px; border-radius:8px; display:none; z-index:99; max-width:90vw; }
+  #bloqueio { text-align:center; padding:40px; }
+  .dropzone { border:2px dashed var(--borda); border-radius:8px; padding:14px; text-align:center; color:#667; margin-bottom:10px; transition:.15s; }
+  .arrastando .dropzone { border-color:var(--azul2); background:#e8f0fb; color:var(--azul2); font-weight:600; }
+  .arrastando #btnAdd { outline:3px solid var(--azul2); }
+</style>
+</head>
+<body>
+<header id="lateral">
+  <div class="marca">
+    <h1>Gestão ISEO</h1>
+    <div class="marca-sub">1ª CIA · 8º BPM — GESTÃO DE ESCALAS</div>
+  </div>
+  <nav id="menu" aria-label="Seções do programa"></nav>
+  <button type="button" id="btnTodos" class="menu-todos" title="Mostra todas as seções numa página só, como era antes">⤢ Expandir todos</button>
+  <div class="rodape">
+    <div class="usr" id="usrCard" style="display:none">
+      <span class="avatar" id="avatar" aria-hidden="true"></span>
+      <span class="usr-txt"><b id="usuario"></b><small id="usrPerfil"></small></span>
+    </div>
+    <div class="status" id="statusBox"><i class="dot"></i><span id="modo"></span></div>
+    <span class="badge" id="nuvem" style="display:none;cursor:default"></span>
+    <button id="btnSair" style="display:none">⎋ Sair</button>
+  </div>
+</header>
+
+<main id="principal">
+  <div class="card" id="bloqueio" style="display:none">
+    <div id="loginBox">
+      <h2>Entrar</h2>
+      <p>Digite o e-mail e a senha que o administrador criou para você.</p>
+      <form id="formLogin" style="display:grid;gap:10px;max-width:320px;margin:0 auto;text-align:left">
+        <label>E-mail <input type="email" id="loginEmail" autocomplete="username" required style="width:100%"></label>
+        <label>Senha <input type="password" id="loginSenha" autocomplete="current-password" required style="width:100%"></label>
+        <button type="submit" id="btnLogin">Entrar</button>
+        <div id="loginErro" class="erro" role="alert"></div>
+        <a href="#" id="loginEsqueci" class="peq">Esqueci minha senha</a>
+      </form>
+    </div>
+    <div id="trocaSenha" style="display:none">
+      <h2>Crie a sua senha</h2>
+      <p>Este é o seu primeiro acesso (ou o administrador redefiniu a sua senha). Escolha uma <b>senha nova</b>, que só você sabe.</p>
+      <form id="formTroca" style="display:grid;gap:10px;max-width:320px;margin:0 auto;text-align:left">
+        <label>Senha nova (mínimo 8 caracteres) <input type="password" id="novaSenha" autocomplete="new-password" required minlength="8" style="width:100%"></label>
+        <label>Repita a senha nova <input type="password" id="novaSenha2" autocomplete="new-password" required minlength="8" style="width:100%"></label>
+        <button type="submit" id="btnTroca" class="prim">Salvar senha e entrar</button>
+        <div id="trocaErro" class="erro" role="alert"></div>
+        <button type="button" id="trocaSair">Sair</button>
+      </form>
+    </div>
+    <div id="acessoBloqueado" style="display:none">
+      <h2>Acesso bloqueado</h2>
+      <p>O administrador bloqueou este acesso. Fale com ele para voltar a usar o programa.</p>
+      <p><button id="bloqSair">Sair</button></p>
+    </div>
+    <div id="semAcesso" style="display:none">
+      <h2>Falta liberar o seu acesso</h2>
+      <p>Você entrou como <b id="semAcessoEmail"></b>, mas o administrador ainda não liberou este e-mail para ver os dados.</p>
+      <p>Envie este <b>código de acesso</b> para o administrador:</p>
+      <p><code id="meuUid" style="font-size:15px;padding:6px 10px;background:#f6f8fa;border:1px solid var(--borda);border-radius:6px;user-select:all"></code></p>
+      <p><button id="copiarUid">Copiar código</button> <button id="semAcessoSair">Sair</button></p>
+    </div>
+  </div>
+
+  <section class="card" id="cardMes">
+    <div class="barra" style="margin:0">
+      <b style="color:var(--azul)">📆 Mês de trabalho:</b>
+      <button id="mesAnt" title="Mês anterior">◀</button>
+      <input type="month" id="fMes">
+      <button id="mesProx" title="Próximo mês">▶</button>
+      <span class="peq">Cada mês tem as suas escalas, as suas cotas e o seu relatório. Tudo abaixo mostra só o mês escolhido.</span>
+    </div>
+    <div id="chipsMes" style="margin-top:8px"></div>
+  </section>
+
+  <section class="card" id="cardProg">
+    <h2>1. Programação semanal de ISEO <span id="tituloProg" class="peq"></span></h2>
+    <div class="barra">
+      <button id="progAnt" title="Semana anterior">◀</button>
+      <label>Semana que contém o dia <input type="date" id="progData" title="Escolha qualquer dia: aparece a semana dele, de segunda a domingo"></label>
+      <button id="progProx" title="Próxima semana">▶</button>
+      <button id="progHoje">Esta semana</button>
+      <button id="progMais" title="Mais uma ESCALA em todos os dias">＋ Escala</button>
+      <button id="progMenos" title="Tira a última ESCALA (só se estiver vazia)">－ Escala</button>
+      <button id="progCopiar" title="Copia a programação da semana anterior para esta semana">📋 Copiar da semana anterior</button>
+      <button id="progLimpar" class="perigo">🧹 Limpar semana</button>
+      <button id="progBaixar" title="Baixa a programação desta semana em Excel, no modelo da folha de planejamento">⬇ Baixar programação (Excel)</button>
+    </div>
+    <div class="peq" style="margin-bottom:8px">Planeje o que vai escalar em cada dia. Informe MEs e equipes e escolha o <b>Tipo cota</b> (botão amarelo): o programa soma os militares e os VRTE sozinho e vai debitando da cota na tabela “Cotas da programação”, logo abaixo.</div>
+    <div class="rolagem" id="progGrade"></div>
+    <div id="progAvisos"></div>
+    <h3 style="margin:14px 0 6px;font-size:15px;color:var(--azul)">Conferência com as cotas</h3>
+    <div class="rolagem" id="progResumo"></div>
+    <label style="display:block;margin-top:10px"><b>Observações da semana</b>
+      <textarea id="progNota" rows="2" style="width:100%" placeholder="Ex.: total de VRTE disponível por cota, avisos, pendências…"></textarea></label>
+    <datalist id="progHorarios"></datalist>
+  </section>
+
+  <section class="card" id="cardEscalas">
+    <h2>2. Escalas adicionadas <span id="tituloMesEsc" class="peq"></span></h2>
+    <div class="barra">
+      <button class="prim" id="btnAdd">＋ Adicionar escala</button>
+      <button class="perigo" id="btnExcluir" disabled>🗑 Excluir selecionadas</button>
+      <button id="btnIdCotas">🏷 Identificar cotas</button>
+      <button id="btnAtualizar">↻ Atualizar</button>
+      <button id="btnRepet" title="Procura escalas repetidas entre as que já estão no programa">🔎 Verificar repetidas</button>
+      <label id="btnRestaurar" class="btn rotbtn" for="arqRestaurar" title="Volta os dados para uma cópia baixada antes (substitui tudo o que está salvo agora). Você também pode arrastar o arquivo .json para dentro desta área.">📥 Restaurar cópia</label><input type="file" id="arqRestaurar" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1">
+      <button id="btnCopia" title="Baixa um arquivo com todas as escalas e cotas, para guardar ou para conferir o que está salvo">💾 Baixar cópia dos dados</button>
+      <button id="btnAntig">📋 Tabela de antiguidade</button>
+      <button id="btnAntigEd" title="Adicionar, corrigir, mover ou tirar militares da tabela, sem subir outra planilha">✏ Editar efetivo</button>
+      <input type="file" id="fileEscala" multiple accept=".pdf,.docx,.xlsx,.xls,.csv" hidden>
+      <input type="file" id="fileAntig" accept=".xlsx,.xls,.csv,.pdf,.docx" hidden>
+    </div>
+    <div id="dropzone" class="dropzone">⬇ Arraste as escalas (PDF, Word ou Excel) e solte aqui, ou sobre o botão “Adicionar escala”</div>
+    <div class="peq" id="antigStatus" style="margin-bottom:10px"></div>
+    <div class="barra" style="margin:0 0 8px"><button type="button" id="btnLista" class="btn-lista" aria-expanded="false">▼ Mostrar lista de escalas</button></div>
+    <div class="rolagem oculta" id="listaEscalas"></div>
+  </section>
+
+  <section class="card" id="cardCotas">
+    <h2>3. Cotas de ISEO <span id="tituloMesCota" class="peq"></span></h2>
+    <div class="barra">
+      <button id="btnCotas">⚙ Gerenciar cotas</button>
+      <button id="btnUnir">🔗 Unir cotas</button>
+      <button id="btnComparar" title="Compara as cotas de dois meses lado a lado">⚖ Comparar cotas</button>
+      <button id="btnSaldoCotas" title="Baixa uma planilha com o saldo (ISEO e VRTE) de cada cota do mês que está na tela">⬇ Baixar saldo das cotas</button>
+      <span class="peq">As cotas são mensais: a quantidade recebida e o saldo valem só para o mês de trabalho. O executado é calculado sozinho pelas escalas daquele mês.</span>
+    </div>
+    <div class="barra">
+      <b>Valor do VRTE por militar escalado:</b>
+      <label>6 h <input type="number" min="0" id="taxa6" style="width:80px"></label>
+      <label>8 h <input type="number" min="0" id="taxa8" style="width:80px"></label>
+      <label>12 h <input type="number" min="0" id="taxa12" style="width:80px"></label>
+      <label title="Só para a nota “equivalente a … escalas”">MEs por escala <input type="number" min="1" id="taxaMe" style="width:60px"></label>
+    </div>
+    <div class="rolagem" id="tabelaCotas"></div>
+  </section>
+
+
+  <section class="card" id="cardRelatorio">
+    <h2>4. Relatório (militares por tipo de escala)</h2>
+    <div class="barra">
+      <div class="seg">
+        <label><input type="radio" name="modo" value="mes" checked><span>Mês</span></label>
+        <label><input type="radio" name="modo" value="dias"><span>Dias</span></label>
+      </div>
+      <label id="lblDias" style="display:none">Dias: <input type="text" id="fDias" placeholder="ex.: 1, 5, 10-15" size="18"></label>
+      <label>Ordenar por:
+        <select id="fOrdem"><option value="antiguidade">Antiguidade</option><option value="alfabetica">Ordem alfabética</option></select>
+      </label>
+      <button id="btnFeriados">📅 Feriados</button>
+      <label title="Entra no cabeçalho da planilha: CI/PMES/4º CPOR/8º BPM/1ª CIA/Nº ... Se ficar vazio, sai XXX/ano para você preencher.">Nº da CI: <input type="text" id="fCi" placeholder="ex.: 204/2026" size="11" autocomplete="off"></label>
+      <button class="prim" id="btnBaixar" style="font-size:12px;padding:6px 10px;white-space:nowrap" title="Baixa a planilha do relatório ISEO com o cabeçalho e o Nº da CI">⬇ Baixar planilha/CI relatório ISEO</button>
+    </div>
+    <div class="barra" style="margin:0 0 6px">
+      <input type="search" id="buscaRel" placeholder="🔍 Pesquisar militar (nome, RG, NF ou data)…" size="40" autocomplete="off">
+      <button class="mini" id="buscaRelLimpar" style="display:none">✕ Limpar</button>
+      <span class="peq" id="buscaRelInfo"></span>
+    </div>
+    <div class="peq legdata">Cor da data: <b class="dazul">azul</b> = segunda a sexta · <b class="dverm">vermelha</b> = sábado, domingo ou feriado (escala vermelha). A mesma cor vai para a planilha baixada.</div>
+    <div id="resumo" class="peq" style="margin-bottom:10px"></div>
+    <div id="tabelas"></div>
+  </section>
+
+  <section class="card" id="cardControle">
+    <h2>5. Conferência do relatório de ISEO (E-DOCS) <span id="tituloMesCtl" class="peq"></span></h2>
+    <div class="barra">
+      <span class="peq">Uma linha por equipe, com todos os militares juntos. Quando a equipe enviar o relatório, digite o número do E-DOCS na linha dela.</span>
+      <button class="prim" id="btnBaixarCtl">⬇ Baixar CONFERÊNCIA RELATÓRIO ISEO</button>
+    </div>
+    <div class="subbox" id="boxAntigos">
+      <div class="subtit">👴 Militar mais antigo de cada escala</div>
+      <div class="barra" style="margin:0;gap:10px">
+        <label>Data <input type="date" id="antDe"></label>
+        <label>até <input type="date" id="antAte" title="Deixe em branco para pegar só o dia escolhido"></label>
+        <label title="Mostra e baixa só as equipes cuja ISEO já passou e o E-DOCS ainda não foi lançado"><input type="checkbox" id="antSoDev" checked> só quem está devendo E-DOCS</label>
+        <button class="prim" id="btnAntigos">Ver / baixar mais antigos</button>
+        <span class="peq">Escolha um dia (ou um período) e veja ou baixe o nome do mais antigo de cada equipe.</span>
+      </div>
+    </div>
+    <div class="subbox" id="boxFiltros">
+      <div class="subtit">🔍 Pesquisar e filtrar a tabela abaixo</div>
+    <div class="barra" style="margin:0 0 8px">
+      <input type="search" id="buscaCtl" placeholder="🔍 Pesquisar militar (nome, RG ou data)…" size="40" autocomplete="off">
+      <button class="mini" id="buscaCtlLimpar" style="display:none">✕ Limpar</button>
+    </div>
+    <div class="barra" style="margin:0;gap:10px;flex-wrap:wrap">
+      <label>Situação:
+        <select id="ctlSit">
+          <option value="">Todas</option>
+          <option value="dev">⚠ Devendo (não enviado e a ISEO já passou)</option>
+          <option value="venc">⏳ A vencer (não enviado, ISEO ainda não aconteceu)</option>
+          <option value="nao">Não enviado (devendo + a vencer)</option>
+          <option value="env">✔ Enviado</option>
+        </select></label>
+      <label>ISEO de <input type="date" id="ctlDe"> até <input type="date" id="ctlAte"></label>
+      <label title="Data usada para saber se a ISEO já passou. Começa com a data de hoje; pode mudar.">Hoje é <input type="date" id="ctlHoje"></label>
+      <button class="mini" id="ctlLimpar" style="display:none">✕ Limpar filtros</button>
+    </div>
+    </div>
+    <div id="resumoCtl" class="peq" style="margin-bottom:8px"></div>
+    <div id="tabelaControle"></div>
+  </section>
+
+  <section class="card" id="cardUsuarios">
+    <h2>6. Usuários e acessos <span id="tituloUsu" class="peq"></span></h2>
+    <div class="subbox">
+      <div class="subtit">Criar um novo acesso</div>
+      <div class="linha-form">
+        <label>Nome (como aparece na auditoria) <input id="usuNome" placeholder="Ex.: Sd Silva" style="width:210px"></label>
+        <label>E-mail <input type="email" id="usuEmail" placeholder="nome@exemplo.com" style="width:230px"></label>
+        <label>Perfil <select id="usuPerfil"><option value="usuario">Usuário (usa tudo no programa)</option><option value="admin">Administrador (vê também Usuários e Auditoria)</option></select></label>
+        <label>Senha padrão (mín. 8) <input type="text" id="usuSenhaPadrao" autocomplete="off" placeholder="a mesma para todos" style="width:170px"></label>
+        <button class="prim" id="usuCriar">＋ Criar acesso</button>
+      </div>
+      <div class="peq">O militar entra com o e-mail e a <b>senha padrão</b> e é obrigado a criar uma senha nova no primeiro acesso. A senha padrão não fica gravada em lugar nenhum: digite-a aqui sempre que for criar um acesso ou voltar uma senha ao padrão.</div>
+    </div>
+    <div class="rolagem" id="usuLista"></div>
+  </section>
+
+  <section class="card" id="cardAuditoria">
+    <h2>7. Auditoria — quem mexeu no programa <span id="tituloAud" class="peq"></span></h2>
+    <div class="barra">
+      <label>De <input type="date" id="audDe"></label>
+      <label>Até <input type="date" id="audAte"></label>
+      <label>Pessoa <select id="audPessoa"><option value="">Todas</option></select></label>
+      <label>Ação <select id="audAcao"><option value="">Todas</option></select></label>
+      <label>Buscar <input id="audBusca" placeholder="nome da escala, arquivo…" style="width:180px"></label>
+      <button id="audAtualizar">↻ Atualizar</button>
+      <button id="audBaixar" class="prim">⬇ Baixar Excel</button>
+    </div>
+    <div class="peq" id="audResumo" style="margin-bottom:8px"></div>
+    <div class="rolagem" id="audLista"></div>
+  </section>
+
+</main>
+
+<!-- Conferência da escala lida -->
+<dialog id="dlgRev">
+  <h2 style="margin-top:0" id="revTitulo">Conferir escala</h2>
+  <div class="peq" id="revArquivo"></div>
+  <div class="linha-form">
+    <label>Horas da escala
+      <select id="revHoras"><option value="">— escolha —</option><option value="6">6 horas</option><option value="8">8 horas</option><option value="12">12 horas</option></select>
+    </label>
+    <label>Cota (operação)
+      <select id="revCota"></select>
+    </label>
+    <span class="peq" id="revOper"></span>
+  </div>
+  <div id="revAvisos"></div>
+  <div id="revSaldo" class="peq" style="margin-bottom:8px"></div>
+  <div class="rolagem" style="max-height:320px;overflow:auto"><div id="revTabela"></div></div>
+  <div class="barra" style="margin-top:8px"><button id="revAddLinha" class="mini">＋ linha</button></div>
+  <details><summary class="peq">Ver o texto que foi lido do arquivo</summary><pre id="revTexto"></pre></details>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="revCancelar">Cancelar</button>
+    <button class="prim" id="revSalvar">Salvar escala</button>
+  </div>
+</dialog>
+
+<!-- Conferência geral (várias escalas de uma vez) -->
+<dialog id="dlgLote" style="max-width:1100px">
+  <h2 style="margin-top:0" id="loteTitulo">Conferir escalas</h2>
+  <p class="peq">Confira tudo de uma vez. Use “Ver/editar” só nas escalas que precisarem de correção. Desmarque a caixa para não adicionar uma escala.</p>
+  <div class="rolagem" style="max-height:55vh;overflow:auto"><div id="loteTabela"></div></div>
+  <div id="loteResumo" class="aviso" style="display:none"></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="loteCancelar">Cancelar</button>
+    <button class="prim" id="loteSalvar">Salvar todas</button>
+  </div>
+</dialog>
+
+<!-- Comparar cotas -->
+<dialog id="dlgComp" style="max-width:1100px;width:96vw">
+  <h2 style="margin-top:0">Comparar cotas entre dois meses</h2>
+  <div class="barra" style="margin:0 0 8px">
+    <label><span style="background:#2e75b6;color:#fff;padding:2px 8px;border-radius:4px">Mês</span> <select id="compA"></select></label>
+    <label><span style="background:#c55a11;color:#fff;padding:2px 8px;border-radius:4px">comparar com</span> <select id="compB"></select></label>
+  </div>
+  <div class="rolagem" id="compCorpo" style="max-height:56vh"></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="compFechar">Fechar</button>
+    <button class="prim" id="compBaixar">⬇ Baixar comparação</button>
+  </div>
+</dialog>
+
+<!-- Editar efetivo -->
+<dialog id="dlgAntigEd" style="max-width:980px;width:96vw">
+  <h2 style="margin-top:0">Editar efetivo — adicionar / corrigir militares</h2>
+  <p class="peq" id="antEdInfo"></p>
+  <div class="subbox" style="margin:0 0 8px;background:#f4f8ff;border:1px solid #cfe0f7;border-radius:8px;padding:8px 10px">
+    <b>＋ Adicionar militar</b>
+    <div class="barra" style="margin:6px 0 0;align-items:flex-end">
+      <label>Posto/grad.<br><input type="text" id="antAddPosto" list="antPostos" size="12" placeholder="ex.: CB QPMP-C" autocomplete="off"></label>
+      <label>Nome completo<br><input type="text" id="antAddNome" size="30" autocomplete="off"></label>
+      <label>RG<br><input type="text" id="antAddRg" size="9" inputmode="numeric" autocomplete="off"></label>
+      <label>NF (funcional)<br><input type="text" id="antAddNf" size="9" inputmode="numeric" autocomplete="off"></label>
+      <label>Colocar logo depois de<br><input type="text" id="antAddApos" list="antNomes" size="26" placeholder="(vazio = no final da tabela)" autocomplete="off"></label>
+      <button class="prim" id="antAddBtn">Adicionar</button>
+    </div>
+    <datalist id="antPostos"></datalist><datalist id="antNomes"></datalist>
+    <div class="peq" style="margin-top:4px">A posição na tabela é a antiguidade: quem está mais acima é mais antigo. Use “logo depois de” para encaixar o militar no lugar certo, ou as setas ↑ ↓ depois.</div>
+  </div>
+  <div class="barra" style="margin:0 0 6px"><input type="search" id="antEdBusca" placeholder="🔍 Pesquisar na tabela (nome, RG, NF ou posto)…" size="40" autocomplete="off"><span class="peq" id="antEdCont"></span></div>
+  <div class="rolagem" id="antEdLista" style="max-height:46vh"></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="antEdCancelar">Cancelar</button>
+    <button class="prim" id="antEdSalvar">Salvar tabela</button>
+  </div>
+</dialog>
+
+<!-- Gerenciar cotas -->
+<dialog id="dlgCotas">
+  <h2 style="margin-top:0">Cotas (operações)</h2>
+  <p class="peq">As “palavras-chave” servem para o programa ligar a escala à cota sozinho (ex.: a escala diz “FORÇA E PRESENÇA” → cota “F. PRES. 08 HRS”). Separe por vírgula.</p>
+  <div class="rolagem" id="cotasForm"></div>
+  <div class="barra" style="margin-top:8px"><button id="cotaNova" class="mini">＋ Nova cota</button></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="cotasCancelar">Cancelar</button>
+    <button class="prim" id="cotasSalvar">Salvar cotas</button>
+  </div>
+</dialog>
+
+<dialog id="dlgFeriados" style="max-width:640px">
+  <h2 style="margin-top:0">Feriados (dia vermelho)</h2>
+  <p class="peq">Sábado e domingo já são vermelhos. Aqui ficam os feriados que também deixam a data vermelha. Marque ou desmarque conforme o seu serviço (pontos facultativos vêm desmarcados) e acrescente feriados que faltarem.</p>
+  <label>Ano: <select id="fer_ano"></select></label>
+  <div class="rolagem" id="fer_lista" style="max-height:340px;margin-top:8px"></div>
+  <div class="barra" style="margin-top:8px">
+    <label>Novo feriado: <input type="date" id="fer_data"></label>
+    <input type="text" id="fer_nome" placeholder="Nome (ex.: feriado municipal)" size="26">
+    <button id="fer_add" class="mini">＋ Adicionar</button>
+  </div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="fer_cancelar">Cancelar</button>
+    <button class="prim" id="fer_salvar">Salvar feriados</button>
+  </div>
+</dialog>
+
+<dialog id="dlgRealoc" style="max-width:520px">
+  <h2 style="margin-top:0">Realocar cota</h2>
+  <p id="realocMsg" style="margin-top:0"></p>
+  <div id="realocOpcoes" style="max-height:300px;overflow:auto;border:1px solid #ccd;border-radius:6px;padding:6px"></div>
+  <div id="realocNovaBox" style="display:none;margin-top:6px"><input type="text" id="realocNovaNome" size="34" placeholder="Nome da nova cota"></div>
+  <label id="realocLembraBox" style="display:block;margin-top:8px;font-size:13px"><input type="checkbox" id="realocLembra" checked> <span id="realocLembraTxt"></span></label>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="realocNao">Cancelar</button>
+    <button class="prim" id="realocSim">Realocar</button>
+  </div>
+</dialog>
+
+<dialog id="dlgAbrir" style="max-width:860px;width:92vw">
+  <h2 style="margin-top:0" id="abrirTitulo">Escala</h2>
+  <p id="abrirInfo" class="peq" style="margin-top:0"></p>
+  <div class="rolagem" id="abrirMil" style="max-height:340px"></div>
+  <details style="margin-top:8px"><summary class="peq">Texto lido do arquivo (para conferir com o relatório da equipe)</summary><pre id="abrirTexto" style="white-space:pre-wrap;font-size:11px;max-height:240px;overflow:auto;background:#f6f7fb;padding:6px;border-radius:6px"></pre></details>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="abrirEditar">✏ Editar escala</button>
+    <button class="prim" id="abrirPdf">📄 Abrir arquivo original</button>
+    <button id="abrirFechar">Fechar</button>
+  </div>
+</dialog>
+
+<dialog id="dlgUnir" style="max-width:640px;width:92vw">
+  <h2 style="margin-top:0">Unir cotas</h2>
+  <p class="peq" style="margin-top:0">Marque duas ou mais cotas para juntar numa só. O VRTE de todos os meses é somado e as escalas passam para a cota que ficar. As próximas escalas de qualquer uma delas já entram na cota unida.</p>
+  <div id="unirLista" style="border:1px solid #ccd;border-radius:6px;padding:6px;max-height:300px;overflow:auto"></div>
+  <div id="unirEscolha" style="display:none;margin-top:10px"><b>Qual nome de cota deve prevalecer?</b>
+    <div id="unirOpcoes" style="border:1px solid #ccd;border-radius:6px;padding:4px;margin-top:4px"></div>
+    <div class="peq">Os nomes das outras cotas ficam registrados, pequenos, embaixo da cota que prevalecer (“inclui: …”).</div></div>
+  <div id="unirResumo" class="aviso" style="margin-top:8px;display:none"></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="unirNao">Cancelar</button>
+    <button class="prim" id="unirSim" disabled>🔗 Unir cotas</button>
+  </div>
+</dialog>
+
+<dialog id="dlgNovaCota" style="max-width:520px;width:94vw">
+  <h2 style="margin-top:0">Criar cota</h2>
+  <p class="peq" style="margin-top:0">A escala será colocada na cota nova. Você pode ajustar o VRTE da cota depois, no quadro de cotas.</p>
+  <label style="display:block"><b>Nome da cota:</b> <input type="text" id="ncNome" style="width:100%"></label>
+  <label id="ncOutrasBox" style="display:none;margin-top:8px"><input type="checkbox" id="ncOutras"> <span id="ncOutrasTxt"></span></label>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0"><button id="ncNao">Cancelar</button><button class="prim" id="ncSim">Criar cota</button></div>
+</dialog>
+
+<dialog id="dlgAntigos" style="max-width:1000px;width:96vw">
+  <h2 style="margin-top:0" id="antTitulo">Militar mais antigo de cada escala</h2>
+  <div class="rolagem" style="max-height:62vh;overflow:auto"><div id="antCorpo"></div></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button class="prim" id="antBaixar">⬇ Baixar planilha</button><button id="antFechar">Fechar</button>
+  </div>
+</dialog>
+
+<dialog id="dlgAudit" style="max-width:860px;width:96vw">
+  <h2 style="margin-top:0" id="audTitulo">Conferir soma</h2>
+  <div class="rolagem" style="max-height:62vh;overflow:auto"><div id="audCorpo"></div></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0"><button class="prim" id="audFechar">Fechar</button></div>
+</dialog>
+
+<dialog id="dlgSepara" style="max-width:640px;width:94vw">
+  <h2 style="margin-top:0" id="sepTitulo">Reverter união</h2>
+  <p class="peq" style="margin-top:0">Marque o que deve voltar a ser uma cota separada. As escalas dessas operações vão para a cota nova.</p>
+  <label id="sepCotaBox" style="display:none">Cota: <select id="sepCota"></select></label>
+  <div><b>Quem sai desta cota?</b>
+    <div id="sepNomes" style="border:1px solid #ccd;border-radius:6px;padding:4px;max-height:170px;overflow:auto;margin-top:4px"></div></div>
+  <label style="display:block;margin-top:8px"><b>Nome da cota nova:</b> <input type="text" id="sepNome" style="width:280px"></label>
+  <details style="margin-top:8px" open><summary><b>Remessas de VRTE que vão junto</b></summary>
+    <div id="sepLotes" style="border:1px solid #ccd;border-radius:6px;padding:4px;max-height:150px;overflow:auto;margin-top:4px"></div>
+    <div class="peq">Uniões feitas nesta versão já vêm marcadas. Se não souber qual era, deixe sem marcar e digite o VRTE da cota nova depois.</div></details>
+  <div id="sepResumo" class="aviso" style="margin-top:8px;display:none"></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="sepNao">Cancelar</button>
+    <button class="prim" id="sepSim" disabled>↶ Reverter união</button>
+  </div>
+</dialog>
+
+<dialog id="dlgRepet" style="max-width:980px;width:96vw">
+  <h2 style="margin-top:0">Escalas repetidas</h2>
+  <p class="peq" style="margin-top:0" id="repetInfo"></p>
+  <div class="rolagem" style="max-height:60vh;overflow:auto"><div id="repetLista"></div></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0"><button class="prim" id="repetFechar">Fechar</button></div>
+</dialog>
+
+<dialog id="dlgComp" style="max-width:900px;width:96vw">
+  <h2 style="margin-top:0">Comparar militares</h2>
+  <div class="rolagem" style="max-height:62vh;overflow:auto"><div id="compCorpo"></div></div>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0"><button class="prim" id="compFechar">Fechar</button></div>
+</dialog>
+
+<dialog id="dlgConf" style="max-width:480px">
+  <p id="confMsg" style="margin-top:0"></p>
+  <div class="barra" style="justify-content:flex-end;margin:12px 0 0">
+    <button id="confNao">Cancelar</button>
+    <button class="prim" id="confSim">Sim</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
