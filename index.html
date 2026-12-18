@@ -166,7 +166,7 @@
     header#lateral #btnSair { width:auto; }
     body > main { padding:12px 10px 40px; }
   }
-  body:not(.admin) #cardHorarios, body:not(.admin) #cardUsuarios, body:not(.admin) #cardAuditoria, body:not(.admin) #menu a[data-admin] { display:none !important; }
+  body:not(.admin) #cardDispensas, body:not(.admin) #cardHorarios, body:not(.admin) #cardUsuarios, body:not(.admin) #cardAuditoria, body:not(.admin) #menu a[data-admin] { display:none !important; }
   table.hor { border-collapse:collapse; width:100%; font-size:13px; }
   table.hor th { background:#1f3864; color:#fff; padding:6px 8px; text-align:left; font-weight:600; }
   table.hor td { border-bottom:1px solid #dfe5ef; padding:6px 8px; vertical-align:top; text-align:left; }
@@ -174,6 +174,10 @@
   .tipo-c { display:inline-block; padding:2px 9px; border-radius:10px; font-size:11.5px; font-weight:700; white-space:nowrap; }
   .tipo-c.ordinaria { background:#dbe8fb; color:#1c4a9c; } .tipo-c.gse { background:#ead9fa; color:#6a2fa8; }
   .tipo-c.dispensa { background:#fbdcdc; color:#a32020; } .tipo-c.verificar { background:#fff0c9; color:#8a5a00; }
+  body:not(.admin) #menu a[data-soon] { color:#a9b2c1; cursor:not-allowed; }
+  body:not(.admin) #menu a[data-soon]:hover { background:transparent; }
+  body:not(.admin) #menu a[data-soon] .n { color:#c3cad6; }
+  body:not(.admin) #menu a[data-soon]::after { content:"em breve"; margin-left:auto; font-size:9.5px; letter-spacing:.2px; color:#b6bdca; border:1px solid #d8dde6; border-radius:8px; padding:0 6px; line-height:15px; }
   #menu a .bdg { margin-left:auto; background:#d93025; color:#fff; border-radius:10px; padding:0 7px; font-size:11px; font-weight:700; line-height:18px; }
   table.usu, table.aud { border-collapse:collapse; width:100%; font-size:13px; }
   table.usu th, table.aud th { background:var(--azul); color:#fff; padding:6px 8px; text-align:left; }
@@ -460,8 +464,14 @@
     <div id="tabelaControle"></div>
   </section>
 
+  <section class="card" id="cardDispensas">
+    <h2>6. Dispensas <span class="peq">— controle das dispensas dos militares e modelos</span></h2>
+    <p class="peq" style="margin:0 0 8px"><b>Em construção (só administrador).</b> Para os demais usuários o botão aparece cinza, sem função. Esta área será usada para controlar as dispensas dos militares, mostrar modelos de dispensa etc.</p>
+    <div id="dispConteudo" style="border:2px dashed #cbd5e4; border-radius:10px; padding:28px; text-align:center; color:#94a3b8">🚧 Área das dispensas — vazia por enquanto</div>
+  </section>
+
   <section class="card" id="cardHorarios">
-    <h2>6. Conferência de horários <span class="peq">— concomitância com GSE, escala ordinária e dispensa</span> <span class="peq" id="hrTit"></span></h2>
+    <h2>7. Conferência de horários <span class="peq">— concomitância com GSE, escala ordinária e dispensa</span> <span class="peq" id="hrTit"></span></h2>
     <p class="peq" style="margin:0 0 8px"><b>Versão de teste (só administrador).</b> Suba a escala ordinária ou diária. O programa procura nela os militares que estão nas escalas de ISEO já salvas e avisa quando o horário bate com a escala ordinária, com a GSE (escala extra) ou quando o militar está de dispensa.</p>
     <div class="barra">
       <button class="prim" id="hrAdd">＋ Adicionar escala ordinária / diária</button>
@@ -475,7 +485,7 @@
   </section>
 
   <section class="card" id="cardUsuarios">
-    <h2>7. Usuários e acessos <span id="tituloUsu" class="peq"></span></h2>
+    <h2>8. Usuários e acessos <span id="tituloUsu" class="peq"></span></h2>
     <div class="subbox">
       <div class="subtit">Criar um novo acesso</div>
       <div class="linha-form">
@@ -491,7 +501,7 @@
   </section>
 
   <section class="card" id="cardAuditoria">
-    <h2>8. Auditoria — quem mexeu no programa <span id="tituloAud" class="peq"></span></h2>
+    <h2>9. Auditoria — quem mexeu no programa <span id="tituloAud" class="peq"></span></h2>
     <div class="barra">
       <label>De <input type="date" id="audDe"></label>
       <label>Até <input type="date" id="audAte"></label>

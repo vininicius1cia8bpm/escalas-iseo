@@ -2290,7 +2290,7 @@ function ligarAuditoria() {
 // =====================================================================
 // Minimizar quadros (1 a 4): fica só o título; lembra a escolha neste navegador
 function ligarMinimizar() {
-  const ids = ['cardEscalas', 'cardCotas', 'cardProg', 'cardRelatorio', 'cardControle', 'cardHorarios', 'cardUsuarios', 'cardAuditoria'];
+  const ids = ['cardEscalas', 'cardCotas', 'cardProg', 'cardRelatorio', 'cardControle', 'cardDispensas', 'cardHorarios', 'cardUsuarios', 'cardAuditoria'];
   let min = {};
   try { min = JSON.parse(localStorage.getItem('iseo:min') || '{}') || {}; } catch (e) {}
   const salvar = () => { try { localStorage.setItem('iseo:min', JSON.stringify(min)); } catch (e) {} };
@@ -2313,7 +2313,7 @@ function ligarMinimizar() {
     aplicar(card, b);
   }
   // ===== menu lateral: uma seção por vez, ou "Expandir todos" =====
-  const SECS = [['cardProg', 'Programação semanal'], ['cardEscalas', 'Escalas adicionadas'], ['cardCotas', 'Cotas de ISEO'], ['cardRelatorio', 'Relatório'], ['cardControle', 'Conferência (E-DOCS)'], ['cardHorarios', 'Conferência de horários', 1], ['cardUsuarios', 'Usuários e acessos', 1], ['cardAuditoria', 'Auditoria', 1]];
+  const SECS = [['cardProg', 'Programação semanal'], ['cardEscalas', 'Escalas adicionadas'], ['cardCotas', 'Cotas de ISEO'], ['cardRelatorio', 'Relatório'], ['cardControle', 'Conferência (E-DOCS)'], ['cardDispensas', 'Dispensas', 2], ['cardHorarios', 'Conferência de horários', 1], ['cardUsuarios', 'Usuários e acessos', 1], ['cardAuditoria', 'Auditoria', 1]];
   let secao = 'cardProg';
   try { secao = localStorage.getItem('iseo:secao') || 'cardProg'; } catch (e) {}
   if (secao !== 'todos' && !SECS.some(s => s[0] === secao)) secao = 'cardProg';
@@ -2326,6 +2326,7 @@ function ligarMinimizar() {
     for (const [id] of SECS) { const c = document.getElementById(id); if (c) { c.dataset.nav = '1'; c.classList.toggle('ativa', todos || id === efetiva); } }
     menu.querySelectorAll('a').forEach(x => x.classList.toggle('ativo', !todos && x.dataset.sec === efetiva));
     for (const [card, b] of botoes) aplicar(card, b);
+    menu.querySelectorAll('a[data-soon]').forEach(x => { x.setAttribute('aria-disabled', state.admin ? 'false' : 'true'); x.title = state.admin ? '' : 'Em breve'; }); // cinza e sem função para quem não é administrador
     if (btnTodos) btnTodos.textContent = todos ? '▣ Uma seção por vez' : '⤢ Expandir todos';
     if (state.admin) {
       carregarHorarios();
@@ -2335,8 +2336,9 @@ function ligarMinimizar() {
   };
   atualizarMenu = () => mostrar();
   if (menu) {
-    menu.innerHTML = SECS.map((s, i) => `<a data-sec="${s[0]}"${s[2] ? ' data-admin="1"' : ''} role="button" tabindex="0"><span class="n">${String(i + 1).padStart(2, '0')}</span>${s[1]}</a>`).join('');
+    menu.innerHTML = SECS.map((s, i) => `<a data-sec="${s[0]}"${s[2] === 1 ? ' data-admin="1"' : ''}${s[2] === 2 ? ' data-soon="1"' : ''} role="button" tabindex="0"><span class="n">${String(i + 1).padStart(2, '0')}</span>${s[1]}</a>`).join('');
     const ir = a => {
+      if (a.dataset.soon && !state.admin) return; // botão cinza: "em breve"
       const id = a.dataset.sec;
       if (secao === 'todos') { const c = document.getElementById(id); if (c) { min[id] = false; salvar(); mostrar(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       secao = id; salvarSecao(); mostrar(); window.scrollTo({ top: 0 });
