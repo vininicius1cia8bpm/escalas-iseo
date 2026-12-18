@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Escalas de ISEO</title>
+<title>GESTÃO ISEO</title>
 <style>
   :root { --azul:#1f3a5f; --azul2:#2f5d9b; --cinza:#f2f4f7; --borda:#d5dae1; --verm:#c62828; --verde:#2e7d32; }
   * { box-sizing: border-box; }
@@ -110,21 +110,30 @@
   #cardEscalas button.btn-lista:hover { background:#dde8f8; }
   /* ===== Layout com menu lateral (uma seção por vez) ===== */
   body { display:grid; grid-template-columns:250px minmax(0,1fr); align-items:start; min-height:100vh; }
-  header#lateral { grid-column:1; position:sticky; top:0; height:100vh; overflow-y:auto; background:#15233b; color:#fff; padding:0; display:flex; flex-direction:column; align-items:stretch; gap:0; flex-wrap:nowrap; }
-  header#lateral .marca { padding:20px 20px 16px; border-bottom:1px solid rgba(255,255,255,.09); }
-  header#lateral h1 { font-family:Georgia, 'Times New Roman', serif; font-size:21px; font-weight:700; margin:0; flex:none; letter-spacing:.2px; }
-  header#lateral .marca-sub { font-family:Consolas, 'Courier New', monospace; font-size:10px; letter-spacing:1.6px; color:#8ea3c4; margin-top:6px; }
+  header#lateral { grid-column:1; position:sticky; top:0; height:100vh; overflow-y:auto; background:#ffffff; color:#2c3a55; border-right:1px solid #e1e8f2; box-shadow:2px 0 10px rgba(20,40,80,.05); padding:0; display:flex; flex-direction:column; align-items:stretch; gap:0; flex-wrap:nowrap; }
+  header#lateral .marca { padding:20px 20px 16px; border-bottom:1px solid rgba(20,40,80,.1); }
+  header#lateral h1 { font-family:Georgia, 'Times New Roman', serif; font-size:21px; font-weight:700; margin:0; flex:none; letter-spacing:.2px; color:#12203b; }
+  header#lateral .marca-sub { font-family:Consolas, 'Courier New', monospace; font-size:10px; letter-spacing:1.6px; color:#7384a0; margin-top:6px; }
   #menu { display:flex; flex-direction:column; padding:10px 0; }
-  #menu a { display:flex; align-items:baseline; gap:10px; padding:11px 20px; color:#dbe5f6; text-decoration:none; font-size:14px; cursor:pointer; border-left:3px solid transparent; }
-  #menu a .n { font-family:Consolas, 'Courier New', monospace; font-size:10.5px; color:#6f86ab; }
-  #menu a:hover { background:rgba(255,255,255,.06); }
-  #menu a.ativo { background:rgba(63,184,160,.17); border-left-color:#3fb8a0; color:#fff; font-weight:600; }
-  #menu a.ativo .n { color:#7fe0cb; }
-  button.menu-todos { margin:6px 16px 0; padding:9px 12px; border-radius:8px; border:1px dashed #4a6590; background:transparent; color:#c9d9f2; font-size:13px; font-weight:600; }
-  button.menu-todos:hover { background:rgba(255,255,255,.08); }
-  header#lateral .rodape { margin-top:auto; padding:14px 16px 18px; display:flex; flex-direction:column; align-items:flex-start; gap:8px; border-top:1px solid rgba(255,255,255,.09); }
-  header#lateral .badge { font-size:11px; background:rgba(255,255,255,.13); padding:4px 10px; border-radius:12px; color:#dbe5f6; }
-  header#lateral #btnSair { background:transparent; color:#fff; border-color:#6f86ab; padding:5px 14px; }
+  #menu a { display:flex; align-items:baseline; gap:10px; padding:11px 20px; color:#2c3a55; text-decoration:none; font-size:14px; cursor:pointer; border-left:3px solid transparent; }
+  #menu a .n { font-family:Consolas, 'Courier New', monospace; font-size:10.5px; color:#94a3b8; }
+  #menu a:hover { background:rgba(20,40,80,.05); }
+  #menu a.ativo { background:rgba(47,111,219,.12); border-left-color:#2f6fdb; color:#12203b; font-weight:600; }
+  #menu a.ativo .n { color:#2f6fdb; }
+  button.menu-todos { margin:6px 16px 0; padding:9px 12px; border-radius:8px; border:1px dashed #b4c3dc; background:transparent; color:#2c3a55; font-size:13px; font-weight:600; }
+  button.menu-todos:hover { background:rgba(20,40,80,.05); }
+  header#lateral .rodape { margin-top:auto; padding:16px 16px 18px; display:flex; flex-direction:column; align-items:stretch; gap:12px; border-top:1px solid rgba(20,40,80,.1); }
+  header#lateral .usr { display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:12px; background:#f2f6fc; border:1px solid #dbe5f3; }
+  header#lateral .avatar { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:linear-gradient(135deg,#2f6fdb,#3fb8a0); color:#fff; font-weight:700; font-size:15px; text-transform:uppercase; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  header#lateral .usr-txt { display:flex; flex-direction:column; min-width:0; line-height:1.3; }
+  header#lateral .usr-txt b { color:#12203b; font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  header#lateral .usr-txt small { color:#2f6fdb; font-size:11px; letter-spacing:.4px; }
+  header#lateral .status { display:flex; align-items:center; gap:8px; padding:0 4px; font-size:11.5px; color:#51627f; }
+  header#lateral .status .dot { flex:none; width:8px; height:8px; border-radius:50%; background:#3fd08f; box-shadow:0 0 0 3px rgba(63,208,143,.18); }
+  header#lateral .status.local .dot { background:#f0b429; box-shadow:0 0 0 3px rgba(240,180,41,.18); }
+  header#lateral .badge { font-size:11px; background:none; padding:0 4px; color:#51627f; }
+  header#lateral #btnSair { width:100%; display:flex; align-items:center; justify-content:center; gap:7px; background:#ffffff; color:#2c3a55; border:1px solid #c5d3ea; border-radius:9px; padding:8px 12px; font-size:13px; font-weight:600; }
+  header#lateral #btnSair:hover { background:#fdeaea; border-color:#e57373; color:#a82323; }
   body > main { grid-column:2; max-width:1300px; width:100%; margin:0; padding:16px 22px 50px; }
   body:not(.todos) #principal > section.card[data-nav]:not(.ativa) { display:none; }
   body:not(.todos) .card h2 .btn-min { display:none; }
@@ -137,9 +146,11 @@
     header#lateral .marca { padding:12px 16px 8px; }
     #menu { flex-direction:row; overflow-x:auto; padding:0 8px; }
     #menu a { white-space:nowrap; padding:10px 12px; border-left:0; border-bottom:3px solid transparent; }
-    #menu a.ativo { border-bottom-color:#3fb8a0; }
+    #menu a.ativo { border-bottom-color:#2f6fdb; }
     button.menu-todos { margin:8px 16px; }
-    header#lateral .rodape { flex-direction:row; flex-wrap:wrap; align-items:center; padding:8px 16px; margin-top:0; }
+    header#lateral .rodape { flex-direction:row; flex-wrap:wrap; align-items:center; padding:8px 16px; margin-top:0; gap:10px; }
+    header#lateral .usr { padding:6px 10px; }
+    header#lateral #btnSair { width:auto; }
     body > main { padding:12px 10px 40px; }
   }
   body:not(.admin) #cardUsuarios, body:not(.admin) #cardAuditoria, body:not(.admin) #menu a[data-admin] { display:none !important; }
@@ -230,16 +241,19 @@
 <body>
 <header id="lateral">
   <div class="marca">
-    <h1>Escalas de ISEO</h1>
+    <h1>GESTÃO ISEO</h1>
     <div class="marca-sub">1ª CIA · 8º BPM — GESTÃO DE ESCALAS</div>
   </div>
   <nav id="menu" aria-label="Seções do programa"></nav>
   <button type="button" id="btnTodos" class="menu-todos" title="Mostra todas as seções numa página só, como era antes">⤢ Expandir todos</button>
   <div class="rodape">
-    <span class="badge" id="modo"></span>
+    <div class="usr" id="usrCard" style="display:none">
+      <span class="avatar" id="avatar" aria-hidden="true"></span>
+      <span class="usr-txt"><b id="usuario"></b><small id="usrPerfil"></small></span>
+    </div>
+    <div class="status" id="statusBox"><i class="dot"></i><span id="modo"></span></div>
     <span class="badge" id="nuvem" style="display:none;cursor:default"></span>
-    <span id="usuario" class="peq" style="color:#c9d5ea"></span>
-    <button id="btnSair" style="display:none">Sair</button>
+    <button id="btnSair" style="display:none">⎋ Sair</button>
   </div>
 </header>
 
