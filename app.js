@@ -1396,18 +1396,19 @@ function renderHorarios() {
   if (link) { let b = link.querySelector('.bdg'); if (n && !b) { b = document.createElement('span'); b.className = 'bdg'; link.appendChild(b); } if (b) { if (n) b.textContent = n; else b.remove(); } }
   $('#hrTit').textContent = state.hor.length ? `— ${n} conflito(s)` : '';
   $('#hrPdf').disabled = !n;
+  { const bl = $('#hrLimpar'); if (bl) bl.disabled = !state.hor.length; }
   const semAchar = resumos.filter(r => !r.militares);
   $('#hrResumo').innerHTML = !state.hor.length
     ? '<div class="vazio">Nenhuma escala ordinária ou diária enviada ainda. Clique em “＋ Adicionar escala ordinária / diária”.</div>'
     : (n ? `<div class="aviso" style="margin:0"><b>${n} conflito(s)</b> entre as escalas enviadas e as escalas de ISEO salvas (${hrResultado.militaresIseo} militares com ISEO foram procurados).</div>`
          : `<div class="peq" style="padding:8px 10px;background:#e6f6ea;border:1px solid #a9d9b6;border-radius:8px;color:#14532d">✔ Nenhum conflito encontrado nas ${state.hor.length} escala(s) enviada(s).</div>`)
       + (semAchar.length ? `<div class="aviso" style="margin:8px 0 0"><b>Atenção:</b> nenhum militar das escalas de ISEO foi encontrado em ${semAchar.map(r => '“' + esc(r.nome) + '”').join(', ')}. Pode ser que ninguém dessa escala tenha ISEO, ou que o programa ainda não reconheça o formato do arquivo.</div>` : '');
-  $('#hrConf').innerHTML = n ? `<table class="hor"><thead><tr><th>Tipo</th><th>Militar</th><th>ISEO</th><th>Escala do dia</th><th>Trecho lido no arquivo</th></tr></thead><tbody>` + conflitos.map(c => `<tr>
+  $('#hrConf').innerHTML = n ? `<table class="hor"><thead><tr><th>Tipo</th><th>Militar</th><th>ISEO</th><th>Escala do dia</th><th>Trecho lido no arquivo</th></tr></thead><tbody>` + conflitos.map((c, i) => `<tr>
     <td><span class="tipo-c ${c.tipo}">${ROT_CONF[c.tipo]}</span>${c.de ? `<div class="peq">(${c.de === 'gse' ? 'GSE' : c.de === 'dispensa' ? 'dispensa' : 'ordinária'}, sem horário lido)</div>` : ''}</td>
     <td><b>${esc(c.posto)} ${esc(c.militar)}</b><div class="peq">RG ${esc(c.rg || '—')}</div></td>
     <td><b>${L.fmtDataBR(c.dataIseo)}</b> · ${esc(c.horarioIseo || 'sem horário')}<div class="peq">${esc(c.escalaIseo)}</div></td>
     <td>${esc(dataIsoBR(c.dataArq))}${c.horarioArq ? ' · ' + esc(c.horarioArq) : ''}<div class="peq">${esc(c.arquivo)}</div></td>
-    <td class="trecho">${esc(c.trecho)}</td></tr>`).join('') + '</tbody></table>' : '';
+    <td class="trecho">${esc(c.trecho)}<div style="margin-top:6px"><button class="mini" data-hrver="${i}">🔍 Ver na escala</button></div></td></tr>`).join('') + '</tbody></table>' : '';
   $('#hrArqTit').textContent = `Arquivos enviados (${state.hor.length})`;
   $('#hrArquivos').innerHTML = state.hor.length ? `<table class="hor"><thead><tr><th>Arquivo</th><th>Enviado</th><th>Lido</th><th></th></tr></thead><tbody>` + state.hor.map(h => {
     const r = resumos.find(x => x.id === h.id) || {};
@@ -1434,12 +1435,52 @@ async function enviarHorarios(files) {
   if (falhas.length) toast(falhas.join(' | '), 9000);
   else toast(hrResultado.conflitos.length ? `Lida. ${hrResultado.conflitos.length} conflito(s) no total — veja a tabela.` : 'Lida. Nenhum conflito encontrado.', 6000);
 }
+// Janela que mostra a escala enviada, com a linha do conflito em destaque.
+function verNaEscala(c) {
+  const arq = state.hor.find(h => h.id === c.arquivoId) || state.hor.find(h => h.nome === c.arquivo);
+  const dlg = $('#dlgHrVer'); if (!dlg) return;
+  const nomeTipo = { ordinaria: 'Escala ordinária', gse: 'GSE (extra)', dispensa: 'Dispensa', verificar: 'Verificar' }[c.tipo] || c.tipo;
+  $('#hrvTit').textContent = `${c.posto} ${c.militar} — ${nomeTipo}`;
+  $('#hrvSub').textContent = `Arquivo: ${c.arquivo}`;
+  $('#hrvInfo').innerHTML = `<div><b>ISEO</b><br>${L.fmtDataBR(c.dataIseo)} · ${esc(c.horarioIseo || 'sem horário')}<br><span class="peq">${esc(c.escalaIseo)}</span></div>
+    <div><b>${nomeTipo}</b><br>${esc(dataIsoBR(c.dataArq))}${c.horarioArq ? ' · ' + esc(c.horarioArq) : ''}<br><span class="peq">RG ${esc(c.rg || '—')}</span></div>`;
+  const box = $('#hrvLinhas'), btn = $('#hrvTudo');
+  if (!arq || !arq.texto) { box.innerHTML = '<div class="vazio" style="padding:12px">O texto deste arquivo não está mais guardado.</div>'; btn.style.display = 'none'; dlg.showModal(); return; }
+  btn.style.display = '';
+  const linhas = L.textoParaLinhas(arq.texto).map(cel => cel.filter(x => String(x).trim()).join('  │  '));
+  const ctx = new Set([c.lData, c.lSecao, c.lHor].filter(i => i >= 0 && i !== c.linha));
+  const L1 = i => `<div class="l${i === c.linha ? ' hit' : ctx.has(i) ? ' ctx' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(linhas[i] || '')}</span></div>`;
+  let inteiro = false;
+  const desenhar = () => {
+    let h = '';
+    if (inteiro) { for (let i = 0; i < Math.min(linhas.length, 4000); i++) h += L1(i); }
+    else {
+      const mostrar = new Set([...ctx]);
+      for (let i = Math.max(0, c.linha - 6); i <= Math.min(linhas.length - 1, c.linha + 6); i++) mostrar.add(i);
+      let ant = -2;
+      for (const i of [...mostrar].sort((a, b) => a - b)) { if (ant >= 0 && i > ant + 1) h += `<div class="gap">… ${i - ant - 1} linha(s) …</div>`; h += L1(i); ant = i; }
+    }
+    box.innerHTML = h; btn.textContent = inteiro ? 'Mostrar só o trecho' : 'Mostrar o arquivo inteiro';
+    const alvo = box.querySelector('.hit'); if (alvo && inteiro) alvo.scrollIntoView({ block: 'center' });
+  };
+  btn.onclick = () => { inteiro = !inteiro; desenhar(); };
+  $('#hrvFechar').onclick = () => dlg.close();
+  desenhar(); dlg.showModal();
+}
 function ligarHorarios() {
   if (!$('#cardHorarios')) return;
+  $('#hrConf').addEventListener('click', ev => { const b = ev.target.closest('[data-hrver]'); if (b) { const c = hrResultado.conflitos[+b.dataset.hrver]; if (c) verNaEscala(c); } });
   $('#hrAdd').onclick = () => $('#hrArq').click();
   $('#hrArq').onchange = async ev => { const fs = [...ev.target.files]; ev.target.value = ''; await enviarHorarios(fs); };
   $('#hrRefazer').onclick = () => { renderHorarios(); toast('Conferido de novo com as escalas de ISEO salvas.'); };
   $('#hrPdf').onclick = baixarPdfConflitos;
+  $('#hrLimpar').onclick = async () => {
+    if (!state.hor.length) { toast('Não há escalas enviadas para limpar.'); return; }
+    if (!(await confirmar(`Apagar <b>todas as ${state.hor.length} escala(s)</b> enviadas na conferência de horários?<br><span class="peq">As escalas de ISEO não são mexidas. Os conflitos somem junto.</span>`, 'Limpar tudo'))) return;
+    const nomes = state.hor.map(h => h.nome);
+    for (const h of [...state.hor]) { try { await store.deleteHor(h.id); } catch (e) { toast('Não consegui apagar “' + h.nome + '”: ' + e.message, 7000); return; } }
+    state.hor = []; auditar('Limpou as escalas da conferência de horários', nomes.join(', ')); renderHorarios(); toast('Escalas enviadas apagadas.');
+  };
   $('#hrArquivos').addEventListener('click', async ev => {
     const id = ev.target.dataset.hrdel; if (!id) return;
     const h = state.hor.find(x => x.id === id); if (!h) return;

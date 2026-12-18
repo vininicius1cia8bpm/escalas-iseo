@@ -1160,7 +1160,7 @@ export function analisarConcomitancia(arquivos, escalas) {
     let anoRef = 0;
     for (const t of todas) { const d = extrairDatas(t, 0, true); if (d.length) { anoRef = +d[0].slice(0, 4); break; } }
     if (!anoRef) anoRef = new Date().getFullYear();
-    let dataAtual = '', horAtual = '', secao = 'ordinaria';
+    let dataAtual = '', horAtual = '', secao = 'ordinaria', iData = -1, iSecao = -1, iHor = -1; // posição das linhas de cabeçalho
     const achados = new Set(), datasArq = new Set();
     todas.forEach((t, i) => {
       if (!t) return;
@@ -1173,10 +1173,10 @@ export function analisarConcomitancia(arquivos, escalas) {
       const datas = IGNORAR_DATA.test(norm(t)) ? [] : extrairDatas(t, anoRef);
       const hor = horarioDoTexto(t.replace(/\b24(?=\s*(?:h|:00)\b)/gi, '00')); // "12h às 24h" = até meia-noite
       if (!noLinha.size) { // linha de título / seção
-        if (datas.length === 1) { dataAtual = datas[0]; datasArq.add(dataAtual); }
+        if (datas.length === 1) { dataAtual = datas[0]; datasArq.add(dataAtual); iData = i; }
         const n = norm(t);
-        if (RE_DISP.test(n)) secao = 'dispensa'; else if (RE_GSE.test(n)) secao = 'gse'; else if (RE_ORD.test(n)) secao = 'ordinaria';
-        if (hor) horAtual = hor;
+        if (RE_DISP.test(n)) { secao = 'dispensa'; iSecao = i; } else if (RE_GSE.test(n)) { secao = 'gse'; iSecao = i; } else if (RE_ORD.test(n)) { secao = 'ordinaria'; iSecao = i; }
+        if (hor) { horAtual = hor; iHor = i; }
         return;
       }
       // linha com militar(es) que têm ISEO
@@ -1207,7 +1207,7 @@ export function analisarConcomitancia(arquivos, escalas) {
           if (!achou) continue;
           const k = [arq.id || arq.nome, m.chave, it.e.id, dI, it.x.horario, achou.tipo, achou.dataArq, i].join('|');
           if (vistos.has(k)) continue; vistos.add(k);
-          conflitos.push({ ...achou, arquivo: arq.nome, arquivoId: arq.id || '', militar: m.nome, posto: m.posto, rg: m.rg, dataIseo: dI, horarioIseo: it.x.horario || '', escalaIseo: it.e.nome, escalaId: it.e.id, cotaId: it.e.cotaId || '', trecho: t.slice(0, 170) });
+          conflitos.push({ ...achou, arquivo: arq.nome, arquivoId: arq.id || '', militar: m.nome, posto: m.posto, rg: m.rg, dataIseo: dI, horarioIseo: it.x.horario || '', escalaIseo: it.e.nome, escalaId: it.e.id, cotaId: it.e.cotaId || '', trecho: t.slice(0, 170), linha: i, lData: iData, lSecao: iSecao, lHor: iHor });
         }
       }
     });

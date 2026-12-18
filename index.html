@@ -173,6 +173,14 @@
   table.hor { border-collapse:collapse; width:100%; font-size:13px; }
   table.hor th { background:#1f3864; color:#fff; padding:6px 8px; text-align:left; font-weight:600; }
   table.hor td { border-bottom:1px solid #dfe5ef; padding:6px 8px; vertical-align:top; text-align:left; }
+  .hrv-info { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; font-size:13px; margin:0 0 10px; }
+  .hrv-info div { background:#f4f6fa; border-radius:8px; padding:8px 10px; }
+  .hrv-linhas { font-family:Consolas,'Courier New',monospace; font-size:12px; border:1px solid #dfe5ef; border-radius:8px; max-height:52vh; overflow:auto; background:#fff; }
+  .hrv-linhas .l { display:flex; gap:10px; padding:2px 10px; border-bottom:1px solid #f0f2f6; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .hrv-linhas .l .n { color:#9aa6ba; min-width:34px; text-align:right; flex-shrink:0; user-select:none; }
+  .hrv-linhas .l.ctx { background:#eef3fb; color:#2c3a55; font-weight:600; }
+  .hrv-linhas .l.hit { background:#fff2b3; color:#5a3b00; font-weight:700; border-left:4px solid #f0a500; padding-left:6px; }
+  .hrv-linhas .gap { text-align:center; color:#9aa6ba; padding:2px; font-size:11px; background:#fafbfd; }
   table.hor .trecho { color:#7a889f; font-size:11px; max-width:260px; overflow-wrap:anywhere; }
   .tipo-c { display:inline-block; padding:2px 9px; border-radius:10px; font-size:11.5px; font-weight:700; white-space:nowrap; }
   .tipo-c.ordinaria { background:#dbe8fb; color:#1c4a9c; } .tipo-c.gse { background:#ead9fa; color:#6a2fa8; }
@@ -475,6 +483,7 @@
       <input type="file" id="hrArq" accept=".pdf,.docx,.xlsx,.xls,.csv" multiple hidden>
       <button id="hrRefazer" title="Confere de novo, com as escalas de ISEO que estão salvas agora">↻ Conferir de novo</button>
       <button id="hrPdf" title="Baixa os conflitos em PDF">📄 PDF dos conflitos</button>
+      <button id="hrLimpar" class="perigo" title="Apaga todas as escalas enviadas aqui (as escalas de ISEO não são mexidas)">🧹 Limpar escalas enviadas</button>
     </div>
     <div id="hrResumo" style="margin:10px 0 6px"></div>
     <div class="rolagem" id="hrConf"></div>
@@ -711,6 +720,17 @@
   <h2 style="margin-top:0">Comparar militares</h2>
   <div class="rolagem" style="max-height:62vh;overflow:auto"><div id="compCorpo"></div></div>
   <div class="barra" style="justify-content:flex-end;margin:12px 0 0"><button class="prim" id="compFechar">Fechar</button></div>
+</dialog>
+
+<dialog id="dlgHrVer" style="max-width:980px;width:96vw">
+  <h3 style="margin:0 0 4px" id="hrvTit">Trecho da escala</h3>
+  <div class="peq" id="hrvSub" style="margin-bottom:10px"></div>
+  <div class="hrv-info" id="hrvInfo"></div>
+  <div class="hrv-linhas" id="hrvLinhas"></div>
+  <div class="barra" style="justify-content:space-between;margin:12px 0 0">
+    <button id="hrvTudo">Mostrar o arquivo inteiro</button>
+    <button class="prim" id="hrvFechar">Fechar</button>
+  </div>
 </dialog>
 
 <dialog id="dlgConf" style="max-width:480px">
