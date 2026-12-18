@@ -125,6 +125,9 @@
   header#lateral .marca-sub { font-family:Consolas, 'Courier New', monospace; font-size:10px; letter-spacing:1.6px; color:#7384a0; margin-top:6px; }
   #menu { display:flex; flex-direction:column; padding:10px 0; }
   #menu a { display:flex; align-items:baseline; gap:10px; padding:11px 20px; color:#2c3a55; text-decoration:none; font-size:14px; cursor:pointer; border-left:3px solid transparent; }
+  #menu { counter-reset:itm; }
+  #menu a { counter-increment:itm; }
+  #menu a .n::before { content:counter(itm, decimal-leading-zero); }
   #menu a .n { font-family:Consolas, 'Courier New', monospace; font-size:10.5px; color:#94a3b8; }
   #menu a:hover { background:rgba(20,40,80,.05); }
   #menu a.ativo { background:rgba(47,111,219,.12); border-left-color:#2f6fdb; color:#12203b; font-weight:600; }
@@ -177,7 +180,7 @@
   body:not(.admin) #menu a[data-soon] { color:#a9b2c1; cursor:not-allowed; }
   body:not(.admin) #menu a[data-soon]:hover { background:transparent; }
   body:not(.admin) #menu a[data-soon] .n { color:#c3cad6; }
-  body:not(.admin) #menu a[data-soon]::after { content:"em breve"; margin-left:auto; font-size:9.5px; letter-spacing:.2px; color:#b6bdca; border:1px solid #d8dde6; border-radius:8px; padding:0 6px; line-height:15px; }
+  body:not(.admin) #menu a[data-soon]::after { content:"🔒"; margin-left:auto; flex-shrink:0; font-size:11px; opacity:.55; }
   #menu a .bdg { margin-left:auto; background:#d93025; color:#fff; border-radius:10px; padding:0 7px; font-size:11px; font-weight:700; line-height:18px; }
   table.usu, table.aud { border-collapse:collapse; width:100%; font-size:13px; }
   table.usu th, table.aud th { background:var(--azul); color:#fff; padding:6px 8px; text-align:left; }
@@ -464,14 +467,8 @@
     <div id="tabelaControle"></div>
   </section>
 
-  <section class="card" id="cardDispensas">
-    <h2>6. Dispensas <span class="peq">— controle das dispensas dos militares e modelos</span></h2>
-    <p class="peq" style="margin:0 0 8px"><b>Em construção (só administrador).</b> Para os demais usuários o botão aparece cinza, sem função. Esta área será usada para controlar as dispensas dos militares, mostrar modelos de dispensa etc.</p>
-    <div id="dispConteudo" style="border:2px dashed #cbd5e4; border-radius:10px; padding:28px; text-align:center; color:#94a3b8">🚧 Área das dispensas — vazia por enquanto</div>
-  </section>
-
   <section class="card" id="cardHorarios">
-    <h2>7. Conferência de horários <span class="peq">— concomitância com GSE, escala ordinária e dispensa</span> <span class="peq" id="hrTit"></span></h2>
+    <h2>6. Conferência de horários <span class="peq">— concomitância com GSE, escala ordinária e dispensa</span> <span class="peq" id="hrTit"></span></h2>
     <p class="peq" style="margin:0 0 8px"><b>Versão de teste (só administrador).</b> Suba a escala ordinária ou diária. O programa procura nela os militares que estão nas escalas de ISEO já salvas e avisa quando o horário bate com a escala ordinária, com a GSE (escala extra) ou quando o militar está de dispensa.</p>
     <div class="barra">
       <button class="prim" id="hrAdd">＋ Adicionar escala ordinária / diária</button>
@@ -485,7 +482,7 @@
   </section>
 
   <section class="card" id="cardUsuarios">
-    <h2>8. Usuários e acessos <span id="tituloUsu" class="peq"></span></h2>
+    <h2>7. Usuários e acessos <span id="tituloUsu" class="peq"></span></h2>
     <div class="subbox">
       <div class="subtit">Criar um novo acesso</div>
       <div class="linha-form">
@@ -501,7 +498,7 @@
   </section>
 
   <section class="card" id="cardAuditoria">
-    <h2>9. Auditoria — quem mexeu no programa <span id="tituloAud" class="peq"></span></h2>
+    <h2>8. Auditoria — quem mexeu no programa <span id="tituloAud" class="peq"></span></h2>
     <div class="barra">
       <label>De <input type="date" id="audDe"></label>
       <label>Até <input type="date" id="audAte"></label>
@@ -513,6 +510,12 @@
     </div>
     <div class="peq" id="audResumo" style="margin-bottom:8px"></div>
     <div class="rolagem" id="audLista"></div>
+  </section>
+
+  <section class="card" id="cardDispensas">
+    <h2>9. Controle de dispensas <span class="peq">— dispensas dos militares e modelos</span></h2>
+    <p class="peq" style="margin:0 0 8px"><b>Em construção (só administrador).</b> Para os demais usuários o botão aparece cinza, sem função. Esta área será usada para controlar as dispensas dos militares, mostrar modelos de dispensa etc.</p>
+    <div id="dispConteudo" style="border:2px dashed #cbd5e4; border-radius:10px; padding:28px; text-align:center; color:#94a3b8">🚧 Área das dispensas — vazia por enquanto</div>
   </section>
 
 </main>
