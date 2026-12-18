@@ -1836,6 +1836,8 @@ function ligarEventos() {
 // =====================================================================
 const fmtProg = n => Number(n || 0).toLocaleString('pt-BR');
 const semanaProg = () => state.progSemana || (state.progSemana = L.segundaDaSemana(hojeISO()));
+const DATAS_ESPECIAIS = { '12-24': '🎄 Véspera de Natal', '12-25': '🎁 Natal', '12-31': '🎆 Véspera de Ano Novo', '01-01': '🎆 Ano Novo' };
+const rotuloEspecial = iso => DATAS_ESPECIAIS[iso.slice(5, 10)] || '';
 const nomeDiaProg = iso => { const n = L.infoDia(iso, {}).motivo; return n[0].toUpperCase() + n.slice(1); };
 function mapaFeriadosSemana() { return L.mapaFeriados([...new Set(L.diasDaSemana(semanaProg()).map(d => +d.slice(0, 4)))], state.feriados); }
 function celulaProg(dia, i, criar) {
@@ -1896,7 +1898,7 @@ function renderProg() {
   for (const e of state.escalas) for (const x of e.entradas || []) if (x.horario) hs.add(x.horario);
   $('#progHorarios').innerHTML = [...hs].slice(0, 40).map(h => `<option value="${esc(h)}">`).join('');
   let h = '<table class="prog"><thead><tr>';
-  for (const d of dias) { const inf = L.infoDia(d, mapa); h += `<th class="${inf.vermelha ? 'verm' : ''}${d === hoje ? ' hoje' : ''}" title="${esc(inf.motivo)}">${d.slice(8, 10)}/${d.slice(5, 7)}<small>${esc(nomeDiaProg(d))}</small></th>`; }
+  for (const d of dias) { const inf = L.infoDia(d, mapa); h += `<th class="${inf.vermelha ? 'verm' : ''}${d === hoje ? ' hoje' : ''}" title="${esc(inf.motivo)}">${d.slice(8, 10)}/${d.slice(5, 7)}<small>${esc(nomeDiaProg(d))}</small>${rotuloEspecial(d) ? `<small class="esp">${esc(rotuloEspecial(d))}</small>` : ''}</th>`; }
   h += '</tr></thead><tbody>';
   for (let i = 0; i < n; i++) { h += '<tr>'; for (const d of dias) h += `<td>${celulaProgHtml(d, i)}</td>`; h += '</tr>'; }
   h += '<tr>' + dias.map(d => `<td class="progTot" data-tot="${d}"></td>`).join('') + '</tr></tbody></table>';
@@ -2282,23 +2284,40 @@ iniciar();
   const agora = new Date();
   if (agora < NATAL_INICIO || agora > NATAL_FIM) return;
 
-
   const st = document.createElement('style');
   st.textContent = `
-    body.natal header#lateral { background: repeating-linear-gradient(45deg,#f4c6c6 0 8px,#ffffff 8px 16px,#bfe0c3 16px 24px) 0 0 / 100% 4px no-repeat, #ffffff; }
-    body.natal header#lateral h1::before { content:'🎄 '; }
-    #natalMsg { margin:10px 20px 10px; padding:0; background:none; border:0; color:#b86a6a; font-size:11.5px; font-weight:600; text-align:left; line-height:1.35; }
-    @media print { #natalMsg { display:none !important; } }
+    body.natal header#lateral .marca { padding-top: 28px; }
+    #lateral h1.natal-h1 { display: flex; align-items: center; gap: 8px; }
+    .natal-br { position: relative; flex: none; display: inline-block; width: 50px; height: 45px; }
+    .natal-br img { display: block; width: 50px; height: 45px; }
+    .natal-hat { position: absolute; left: 5px; top: -15px; width: 26px; height: 17px; background: #e86a6a; border-radius: 18px 18px 3px 3px; border-bottom: 4px solid #fff; box-shadow: 0 0 0 1px #e1e6ee; transform: rotate(-12deg); transform-origin: bottom left; }
+    .natal-hat::after { content: ''; position: absolute; left: -7px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #d9dfe9; }
+    #natalMsg { display: inline-block; align-self: flex-start; margin: 10px 20px; padding: 3px 10px; background: #fdf1f1; border: 1px dashed #e3a9a9; border-radius: 20px; color: #b05656; font-size: 10px; font-weight: 600; line-height: 1.35; }
+    @media print { #natalMsg { display: none !important; } }
   `;
   document.head.appendChild(st);
   document.body.classList.add('natal');
 
+  const h1 = document.querySelector('header#lateral h1');
+  if (h1 && /^GESTÃO ISEO$/.test(h1.textContent.trim())) {
+    h1.textContent = '🎄 GESTÃO ISEO';
+    import('./brasoes.js').then(m => {   // brasão da PMES com gorrinho (se falhar, fica a árvore)
+      if (!m.BRASAO_PM || !m.BRASAO_PM.b64) return;
+      h1.textContent = '';
+      h1.classList.add('natal-h1');
+      const br = document.createElement('span');
+      br.className = 'natal-br';
+      br.innerHTML = `<img alt="" src="data:image/png;base64,${m.BRASAO_PM.b64}"><i class="natal-hat"></i>`;
+      const nome = document.createElement('span');
+      nome.textContent = 'GESTÃO ISEO';
+      h1.append(br, nome);
+    }).catch(() => {});
+  }
+
   const marca = document.querySelector('header#lateral .marca');
   const msg = document.createElement('div');
   msg.id = 'natalMsg';
-  const alvo = marca ? marca.nextSibling : null;
+  msg.textContent = '🎁 Feliz Natal e boas festas!';
   const pai = marca ? marca.parentNode : document.querySelector('header#lateral');
-  if (pai) pai.insertBefore(msg, alvo);
-
-  msg.textContent = 'Feliz Natal e boas festas!';
+  if (pai) pai.insertBefore(msg, marca ? marca.nextSibling : null);
 })();
