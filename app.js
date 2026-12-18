@@ -1440,25 +1440,43 @@ function verNaEscala(c) {
   const arq = state.hor.find(h => h.id === c.arquivoId) || state.hor.find(h => h.nome === c.arquivo);
   const dlg = $('#dlgHrVer'); if (!dlg) return;
   const nomeTipo = { ordinaria: 'Escala ordinária', gse: 'GSE (extra)', dispensa: 'Dispensa', verificar: 'Verificar' }[c.tipo] || c.tipo;
-  $('#hrvTit').textContent = `${c.posto} ${c.militar} — ${nomeTipo}`;
-  $('#hrvSub').textContent = `Arquivo: ${c.arquivo}`;
-  $('#hrvInfo').innerHTML = `<div><b>ISEO</b><br>${L.fmtDataBR(c.dataIseo)} · ${esc(c.horarioIseo || 'sem horário')}<br><span class="peq">${esc(c.escalaIseo)}</span></div>
-    <div><b>${nomeTipo}</b><br>${esc(dataIsoBR(c.dataArq))}${c.horarioArq ? ' · ' + esc(c.horarioArq) : ''}<br><span class="peq">RG ${esc(c.rg || '—')}</span></div>`;
+  const dI = L.fmtDataBR(c.dataIseo), hI = c.horarioIseo || 'sem horário';
+  const dA = dataIsoBR(c.dataArq);
+  const porque = c.tipo === 'dispensa' ? `Ele aparece como <b>dispensado</b> (${esc(dA)}) e tem ISEO em <b>${dI}</b>, das <b>${esc(hI)}</b>.`
+    : c.tipo === 'verificar' ? `Ele está na escala do dia <b>${esc(dA)}</b>, mas o programa <b>não conseguiu ler o horário</b>. Confira na linha amarela abaixo.`
+    : `Na <b>${nomeTipo.toLowerCase()}</b> ele está <b>${esc(dA)}</b>${c.horarioArq ? ', das <b>' + esc(c.horarioArq) + '</b>' : ''}, e o ISEO é em <b>${dI}</b>, das <b>${esc(hI)}</b>. Os horários se sobrepõem.`;
+  $('#hrvTit').textContent = `${c.posto} ${c.militar}`;
+  $('#hrvSub').innerHTML = `<span class="tipo-c ${c.tipo}">${nomeTipo}</span> &nbsp;Arquivo: ${esc(c.arquivo)}`;
+  $('#hrvInfo').innerHTML = `<div class="hrv-porque">${porque}</div>
+    <div><b>ISEO</b><br>${dI} · ${esc(hI)}<br><span class="peq">${esc(c.escalaIseo)}</span></div>
+    <div><b>${nomeTipo}</b><br>${esc(dA)}${c.horarioArq ? ' · ' + esc(c.horarioArq) : ''}<br><span class="peq">RG ${esc(c.rg || '—')}</span></div>`;
   const box = $('#hrvLinhas'), btn = $('#hrvTudo');
   if (!arq || !arq.texto) { box.innerHTML = '<div class="vazio" style="padding:12px">O texto deste arquivo não está mais guardado.</div>'; btn.style.display = 'none'; dlg.showModal(); return; }
   btn.style.display = '';
-  const linhas = L.textoParaLinhas(arq.texto).map(cel => cel.filter(x => String(x).trim()).join('  │  '));
+  const semAc = x => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const rgD = String(c.rg || '').replace(/\D/g, ''), nomeN = semAc(c.militar);
+  const ehDele = cel => {
+    const dig = String(cel).replace(/(\d)[.\-](?=\d)/g, '$1').match(/\d{4,9}/g) || [];
+    if (rgD.length >= 4 && dig.includes(rgD)) return true;
+    const n = semAc(cel);
+    return n.length >= 4 && /[A-Z]/.test(n) && (' ' + nomeN + ' ').includes(' ' + n + ' ');
+  };
+  const linhas = L.textoParaLinhas(arq.texto).map(cel => cel.map(x => String(x).trim()).filter(Boolean));
   const ctx = new Set([c.lData, c.lSecao, c.lHor].filter(i => i >= 0 && i !== c.linha));
-  const L1 = i => `<div class="l${i === c.linha ? ' hit' : ctx.has(i) ? ' ctx' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(linhas[i] || '')}</span></div>`;
+  const L1 = i => {
+    const cels = linhas[i] || [], hit = i === c.linha;
+    const h = cels.map(x => `<span class="c${hit && ehDele(x) ? ' ele' : ''}">${esc(x)}</span>`).join('');
+    return `<div class="l${hit ? ' hit' : ctx.has(i) ? ' ctx' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${h || '&nbsp;'}</span></div>`;
+  };
   let inteiro = false;
   const desenhar = () => {
     let h = '';
     if (inteiro) { for (let i = 0; i < Math.min(linhas.length, 4000); i++) h += L1(i); }
     else {
       const mostrar = new Set([...ctx]);
-      for (let i = Math.max(0, c.linha - 6); i <= Math.min(linhas.length - 1, c.linha + 6); i++) mostrar.add(i);
+      for (let i = Math.max(0, c.linha - 3); i <= Math.min(linhas.length - 1, c.linha + 3); i++) mostrar.add(i);
       let ant = -2;
-      for (const i of [...mostrar].sort((a, b) => a - b)) { if (ant >= 0 && i > ant + 1) h += `<div class="gap">… ${i - ant - 1} linha(s) …</div>`; h += L1(i); ant = i; }
+      for (const i of [...mostrar].sort((a, b) => a - b)) { if (ant >= 0 && i > ant + 1) h += `<div class="gap">⋯ ${i - ant - 1} linha(s) omitida(s) ⋯</div>`; h += L1(i); ant = i; }
     }
     box.innerHTML = h; btn.textContent = inteiro ? 'Mostrar só o trecho' : 'Mostrar o arquivo inteiro';
     const alvo = box.querySelector('.hit'); if (alvo && inteiro) alvo.scrollIntoView({ block: 'center' });

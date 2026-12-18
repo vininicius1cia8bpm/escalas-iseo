@@ -1125,6 +1125,7 @@ export function resumirProgramacao({ prog, seg, escalas, cotasDoMes, calc, taxas
 const dMais = (isoStr, n) => { const d = new Date(isoStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const diaNum = isoStr => Math.floor(Date.parse(isoStr + 'T00:00:00Z') / 86400000);
 const RE_DISP = /\b(DISPENS\w*|AFASTAD\w*|FERIAS|LICENCA\w*|ATESTAD\w*|LTS|LUTO|NUPCIAS|DISPENSA MEDICA|RESTRICAO|BAIXAD\w*)\b/;
+const RE_DISP_TIT = /^\W*(DISPENS\w*|AFASTAD\w*|LICENCA\w*|FERIAS|ATESTAD\w*|BAIXAD\w*|RESTRICAO)\b/;
 const RE_GSE = /\bGSE\b|\bESCALA EXTRA\b|\bSERVICO EXTRA\w*\b|\bEXTRA\b/;
 const RE_ORD = /\b(ORDINARI\w*|EXPEDIENTE|PLANTAO|SERVICO|ESCALA DE SERVICO|GUARDA|PATRULHAMENTO|FORCA E PRESENCA)\b/;
 // "18h às 02h" / "18h30 às 02h30" -> [início, fim] em minutos (fim passa de 1440 se vira a meia-noite)
@@ -1173,9 +1174,12 @@ export function analisarConcomitancia(arquivos, escalas) {
       const datas = IGNORAR_DATA.test(norm(t)) ? [] : extrairDatas(t, anoRef);
       const hor = horarioDoTexto(t.replace(/\b24(?=\s*(?:h|:00)\b)/gi, '00')); // "12h às 24h" = até meia-noite
       if (!noLinha.size) { // linha de título / seção
-        if (datas.length === 1) { dataAtual = datas[0]; datasArq.add(dataAtual); iData = i; }
         const n = norm(t);
-        if (RE_DISP.test(n)) { secao = 'dispensa'; iSecao = i; } else if (RE_GSE.test(n)) { secao = 'gse'; iSecao = i; } else if (RE_ORD.test(n)) { secao = 'ordinaria'; iSecao = i; }
+        const ehObs = /\bOBS\b/.test(n); // "Obs: Férias até..." é observação de outro militar, não é cabeçalho
+        if (ehObs) return;
+        if (datas.length === 1) { dataAtual = datas[0]; datasArq.add(dataAtual); iData = i; }
+        // dispensa só vira "seção" quando a palavra abre a linha (ex.: "DISPENSADOS", "FÉRIAS / LICENÇAS")
+        if (RE_DISP_TIT.test(n)) { secao = 'dispensa'; iSecao = i; } else if (RE_GSE.test(n)) { secao = 'gse'; iSecao = i; } else if (RE_ORD.test(n)) { secao = 'ordinaria'; iSecao = i; }
         if (hor) { horAtual = hor; iHor = i; }
         return;
       }
