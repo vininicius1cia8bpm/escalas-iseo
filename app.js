@@ -2272,3 +2272,34 @@ async function iniciar() {
   });
 }
 iniciar();
+
+/* ===== Clima de Natal (temporário) =====
+   Liga sozinho em dezembro e DESLIGA SOZINHO depois do dia 26/12/2026.
+   Para apagar de vez: basta apagar este bloco (ou mudar NATAL_FIM). */
+(function climaDeNatal() {
+  const NATAL_INICIO = new Date(2026, 11, 1, 0, 0, 0);
+  const NATAL_FIM = new Date(2026, 11, 26, 23, 59, 59);
+  const agora = new Date();
+  if (agora < NATAL_INICIO || agora > NATAL_FIM) return;
+
+
+  const st = document.createElement('style');
+  st.textContent = `
+    body.natal header#lateral { border-top: 6px solid transparent; border-image: repeating-linear-gradient(45deg,#c62828 0 10px,#ffffff 10px 20px,#2e7d32 20px 30px) 6; }
+    body.natal header#lateral h1::before { content:'🎄 '; }
+    body.natal header#lateral h1::after { content:' 🎅'; }
+    #natalMsg { margin:10px 20px 0; padding:8px 10px; border-radius:10px; background:linear-gradient(135deg,#fdeaea,#e8f5e9); border:1px solid #e3c5c5; color:#8e1b1b; font-size:12px; font-weight:700; text-align:center; line-height:1.35; }
+    @media print { #natalMsg { display:none !important; } }
+  `;
+  document.head.appendChild(st);
+  document.body.classList.add('natal');
+
+  const marca = document.querySelector('header#lateral .marca');
+  const msg = document.createElement('div');
+  msg.id = 'natalMsg';
+  const alvo = marca ? marca.nextSibling : null;
+  const pai = marca ? marca.parentNode : document.querySelector('header#lateral');
+  if (pai) pai.insertBefore(msg, alvo);
+
+  msg.textContent = 'Feliz Natal e boas festas!';
+})();
