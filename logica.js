@@ -1052,15 +1052,17 @@ export function somarDias(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.se
 export function segundaDaSemana(iso) { const dow = new Date(iso + 'T12:00:00Z').getUTCDay(); return somarDias(iso, -((dow + 6) % 7)); }
 export function diasDaSemana(seg) { return Array.from({ length: 7 }, (_, i) => somarDias(seg, i)); }
 export function celulaProgVazia(c) {
-  return !c || (!String(c.h || '').trim() && !c.cota && !String(c.obs || '').trim() && (c.me === '' || c.me == null) && (c.eq === '' || c.eq == null));
+  return !c || (!String(c.h || '').trim() && !c.cota && !String(c.obs || '').trim() && (c.me === '' || c.me == null) && (c.eq === '' || c.eq == null) && !(c.mil && c.mil.length));
 }
 const numOu = (v, padrao) => (v === '' || v == null || !isFinite(Number(v))) ? padrao : Math.max(0, Number(v));
 // militares e VRTE de uma célula da programação (sem cota escolhida não conta)
 export function celulaProgCalc(c, cotaObj, taxas = TAXAS_PADRAO) {
   const horas = Number(c.horas) || Number(cotaObj && cotaObj.horas) || 8;
-  const me = numOu(c.me, Number(taxas.me) || 2), eq = numOu(c.eq, 1);
-  const militares = me * eq;
-  return { horas, me, eq, militares, vrte: militares * (Number(taxas[horas]) || 0), conta: !!c.cota };
+  const eq = numOu(c.eq, 1), nomes = (c.mil && c.mil.length) || 0;
+  // com militares adicionados pelo nome, a quantidade passa a ser a deles (conta sozinha)
+  const me = nomes ? (eq > 1 ? Math.ceil(nomes / eq) : nomes) : numOu(c.me, Number(taxas.me) || 2);
+  const militares = nomes || me * eq;
+  return { horas, me, eq, militares, porNome: !!nomes, vrte: militares * (Number(taxas[horas]) || 0), conta: !!c.cota };
 }
 export function linhasDaSemana(prog, seg, minimo = 4) {
   const dias = diasDaSemana(seg);

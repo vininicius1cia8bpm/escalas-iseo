@@ -2123,11 +2123,13 @@ function celulaProgHtml(dia, i) {
   return `<div class="pc${L.celulaProgVazia(c) ? '' : ' cheia'}" data-d="${dia}" data-i="${i}">
     <div class="pc-t">ESCALA ${String(i + 1).padStart(2, '0')}</div>
     <label class="pr"><span>Horário:</span><input class="pc-h" list="progHorarios" placeholder="18h às 02h" value="${esc(c.h || '')}"></label>
-    <label class="pr"><span>MEs:</span><input type="number" min="0" class="pc-me" placeholder="${state.taxas.me || 2}" value="${c.me ?? ''}"></label>
+    <label class="pr"><span>MEs:</span><input type="number" min="0" class="pc-me" placeholder="${state.taxas.me || 2}" value="${r.porNome ? r.me : (c.me ?? '')}"${r.porNome ? ' readonly title="Conta sozinho pelos militares adicionados abaixo"' : ''}></label>
     <label class="pr"><span>Qtd Equipes/VTR:</span><input type="number" min="0" class="pc-eq" placeholder="1" value="${c.eq ?? ''}"></label>
     <label class="pr"><span class="pc-cwrap"><span class="pc-cshow${c.cota ? ' ok' : ''}">${esc(c.cota ? (co ? co.nome : '⚠ cota que não existe neste mês') : 'Cota…')}</span><select class="pc-c${c.cota ? ' ok' : ''}" title="Clique para escolher a cota">${ops.join('')}</select></span></label>
     <label class="pr"><span>Observação:</span><input class="pc-o" value="${esc(c.obs || '')}"></label>
     <label class="pr pr-hr"><span>Carga horária:</span><select class="pc-hr" title="Carga horária: define o valor do VRTE">${hs}</select></label>
+    <button type="button" class="pc-mil" title="Adicionar os militares desta escala">👥 Militares${(c.mil || []).length ? ' (' + c.mil.length + ')' : ''}</button>
+    <div class="pc-lm">${milChipsHtml(dia, i, c)}</div>
     <button type="button" class="pc-apagar" title="Apaga só esta escala (Ctrl+Z desfaz)"${L.celulaProgVazia(c) ? ' disabled' : ''}>🗑 Apagar escala</button>
     <div class="pc-v">${c.cota && r.militares ? `${r.militares} militar${r.militares > 1 ? 'es' : ''}` : ''}</div>
   </div>`;
@@ -2163,8 +2165,76 @@ function renderProg() {
   $('#progGrade').innerHTML = h;
   renderProgResumo();
 }
+// ---- militares dentro de cada escala da programação semanal ----
+const semAcMil = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const chaveMil = m => String(m.rg || '').replace(/\D/g, '') || semAcMil(m.nome);
+const rotMil = m => `${m.posto ? m.posto + ' ' : ''}${m.nome}`.trim();
+function efetivoProg() { return ((state.antig && state.antig.lista) || []).map((m, i) => ({ ...m, k: chaveMil(m), ordem: i })); }
+function ordenarMilProg(mil) { // na ordem da tabela de antiguidade; quem não está nela vai para o fim
+  const pos = new Map(efetivoProg().map(m => [m.k, m.ordem]));
+  return [...mil].sort((a, b) => (pos.has(chaveMil(a)) ? pos.get(chaveMil(a)) : 1e9) - (pos.has(chaveMil(b)) ? pos.get(chaveMil(b)) : 1e9));
+}
+function milDoDia(dia, exceto) { // chave do militar -> números das outras escalas do mesmo dia em que ele já está
+  const o = new Map(), a = ((state.prog && state.prog.dias) || {})[dia] || [];
+  a.forEach((c, j) => { if (j === exceto) return; for (const m of (c && c.mil) || []) { const k = chaveMil(m); if (!o.has(k)) o.set(k, []); o.get(k).push(String(j + 1).padStart(2, '0')); } });
+  return o;
+}
+function milChipsHtml(dia, i, c) {
+  const mil = c.mil || []; if (!mil.length) return '';
+  const outros = milDoDia(dia, i);
+  return mil.map(m => { const k = chaveMil(m), rep = outros.get(k);
+    return `<div class="m${rep ? ' rep' : ''}" title="${esc(rotMil(m))}${m.rg ? ' · RG ' + esc(m.rg) : ''}${rep ? ' — ⚠ também na ESCALA ' + rep.join(', ') + ' deste dia' : ''}"><span>${rep ? '⚠ ' : ''}${esc(rotMil(m))}</span><button type="button" class="pc-x" data-k="${esc(k)}" title="Tirar desta escala">×</button></div>`; }).join('');
+}
+async function salvarMilProg(dia, i, lista) {
+  const c = celulaProg(dia, i, true);
+  if (lista.length) c.mil = ordenarMilProg(lista).map(m => ({ posto: m.posto || '', nome: m.nome, rg: m.rg || '' })); else delete c.mil;
+  await salvarProg(); renderProg();
+}
+function abrirMilProg(dia, i) {
+  const dlg = $('#dlgProgMil'); if (!dlg) return;
+  const ef = efetivoProg(), c0 = celulaProg(dia, i, false);
+  let sel = ((c0.mil) || []).map(m => ({ ...m }));
+  const outros = milDoDia(dia, i);
+  $('#pmTit').textContent = `ESCALA ${String(i + 1).padStart(2, '0')} · ${dia.slice(8, 10)}/${dia.slice(5, 7)} (${nomeDiaProg(dia)})${c0.h ? ' · ' + c0.h : ''}`;
+  $('#pmSub').textContent = ef.length ? `Escolha na tabela de antiguidade (${ef.length} militares). Os marcados contam como militares desta escala.` : 'A tabela de antiguidade não está carregada: digite o nome e use “Adicionar”.';
+  const tem = k => sel.some(m => chaveMil(m) === k);
+  const alterna = m => { const k = chaveMil(m); if (tem(k)) sel = sel.filter(x => chaveMil(x) !== k); else sel.push({ posto: m.posto || '', nome: m.nome, rg: m.rg || '' }); desenhar(); };
+  const busca = $('#pmBusca');
+  const desenhar = () => {
+    $('#pmSel').innerHTML = sel.length ? ordenarMilProg(sel).map(m => `<span class="ch">${esc(rotMil(m))}<button type="button" data-rm="${esc(chaveMil(m))}" title="Tirar">×</button></span>`).join('') : '<span class="peq">Nenhum militar adicionado ainda.</span>';
+    const q = semAcMil(busca.value), qd = busca.value.replace(/\D/g, '');
+    const ach = ef.filter(m => !q || semAcMil(m.nome).includes(q) || semAcMil(m.guerra).includes(q) || semAcMil(m.posto).includes(q) || (qd.length >= 2 && String(m.rg).includes(qd)));
+    const mostra = ach.slice(0, 80);
+    let h = mostra.map(m => { const rep = outros.get(m.k);
+      return `<div class="pm-row${tem(m.k) ? ' on' : ''}" data-k="${esc(m.k)}"><input type="checkbox" ${tem(m.k) ? 'checked' : ''} tabindex="-1"><span>${esc(rotMil(m))}</span>${rep ? `<span class="av">já na ESCALA ${rep.join(', ')}</span>` : ''}<span class="rg">${m.rg ? 'RG ' + esc(m.rg) : ''}</span></div>`; }).join('');
+    if (ach.length > mostra.length) h += `<div class="peq" style="padding:6px 10px">… mais ${ach.length - mostra.length}. Digite mais letras para filtrar.</div>`;
+    const txt = busca.value.trim();
+    if (txt && !ach.some(m => semAcMil(m.nome) === q)) h += `<div class="pm-row" data-livre="1"><span>➕ Adicionar “${esc(txt.toUpperCase())}” <span class="peq">(não está na tabela)</span></span></div>`;
+    if (!h) h = '<div class="vazio" style="padding:12px">Nenhum militar encontrado.</div>';
+    $('#pmLista').innerHTML = h;
+    pmPorK = new Map(mostra.map(m => [m.k, m]));
+  };
+  let pmPorK = new Map();
+  busca.value = ''; busca.oninput = desenhar;
+  busca.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); const l = $('#pmLista').querySelector('.pm-row'); if (l) l.click(); } };
+  $('#pmLista').onclick = ev => {
+    const r = ev.target.closest('.pm-row'); if (!r) return;
+    if (r.dataset.livre) { const nome = busca.value.trim().toUpperCase(); if (nome && !tem(semAcMil(nome))) sel.push({ posto: '', nome, rg: '' }); busca.value = ''; desenhar(); busca.focus(); return; }
+    const m = pmPorK.get(r.dataset.k); if (m) alterna(m);
+  };
+  $('#pmSel').onclick = ev => { const b = ev.target.closest('[data-rm]'); if (!b) return; sel = sel.filter(m => chaveMil(m) !== b.dataset.rm); desenhar(); };
+  $('#pmLimpar').onclick = () => { sel = []; desenhar(); };
+  $('#pmOk').onclick = async () => { dlg.close(); await salvarMilProg(dia, i, sel); };
+  desenhar(); dlg.showModal(); busca.focus();
+}
 function ligarProg() {
   if (!$('#cardProg')) return;
+  $('#progGrade').addEventListener('click', async ev => {
+    const pc = ev.target.closest && ev.target.closest('.pc'); if (!pc) return;
+    const dia = pc.dataset.d, i = +pc.dataset.i;
+    if (ev.target.closest('.pc-mil')) { abrirMilProg(dia, i); return; }
+    const x = ev.target.closest('.pc-x'); if (x) { const c = celulaProg(dia, i, false); await salvarMilProg(dia, i, (c.mil || []).filter(m => chaveMil(m) !== x.dataset.k)); }
+  });
   const irPara = seg => { state.progSemana = seg; renderProg(); };
   $('#progAnt').onclick = () => irPara(L.somarDias(semanaProg(), -7));
   $('#progProx').onclick = () => irPara(L.somarDias(semanaProg(), 7));
@@ -2236,8 +2306,9 @@ function ligarProg() {
       celula: (dia, i) => {
         const c = celulaProg(dia, i, false); if (L.celulaProgVazia(c)) return null;
         const co = c.cota ? cotasMes(dia.slice(0, 7)).find(x => x.id === c.cota) : null, r = L.celulaProgCalc(c, co, state.taxas);
-        return { h: c.h || '', me: c.me === '' || c.me == null ? r.me : c.me, eq: c.eq === '' || c.eq == null ? r.eq : c.eq, cotaNome: nomeCotaDe(dia, c.cota), obs: c.obs || '', vrte: r.vrte };
+        return { h: c.h || '', me: c.me === '' || c.me == null ? r.me : c.me, eq: c.eq === '' || c.eq == null ? r.eq : c.eq, cotaNome: nomeCotaDe(dia, c.cota), obs: c.obs || '', vrte: r.vrte, milTxt: (c.mil || []).map(m => rotMil(m)).join('\n') };
       },
+      temMil: dias.some(d => ((state.prog.dias || {})[d] || []).some(c => c && c.mil && c.mil.length)),
     };
     const buf = await gerarProgramacaoSemanal(ExcelJS, dados);
     await salvarArquivo(buf, `programacao_iseo_${seg}.xlsx`);

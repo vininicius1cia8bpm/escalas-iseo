@@ -420,7 +420,7 @@ export async function gerarProgramacaoSemanal(ExcelJS, dados) {
     c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 }; c.fill = fillSolido(dados.vermelho(d) ? 'FFC00000' : 'FF1F4E79'); c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = B;
   });
   let r = 5;
-  const rotulos = ['Horário', 'Qtd MEs', 'Tipo Cota', 'QTD de equipes/VTR', 'Local / obs.'];
+  const rotulos = ['Horário', 'Qtd MEs', 'Tipo Cota', 'QTD de equipes/VTR', 'Local / obs.', ...(dados.temMil ? ['Militares'] : [])];
   for (let i = 0; i < dados.nLinhas; i++) {
     const tit = ws.getRow(r); tit.getCell(1).value = null;
     dados.dias.forEach((d, k) => {
@@ -432,11 +432,12 @@ export async function gerarProgramacaoSemanal(ExcelJS, dados) {
       const row = ws.getRow(r);
       dados.dias.forEach((d, k) => {
         const cel = dados.celula(d, i), c = row.getCell(k + 1);
-        const v = cel ? [cel.h, cel.me, cel.cotaNome, cel.eq, cel.obs][j] : '';
-        c.value = `${rotulos[j]}: ${v === '' || v == null ? '' : v}`;
+        const v = cel ? [cel.h, cel.me, cel.cotaNome, cel.eq, cel.obs, cel.milTxt][j] : '';
+        c.value = `${rotulos[j]}: ${v === '' || v == null ? '' : (j === 5 ? '\n' : '') + v}`;
         c.alignment = { vertical: 'middle', wrapText: true }; c.font = { size: 10, bold: j === 2 && !!(cel && cel.cotaNome) };
         c.border = { left: FINA2, right: FINA2, ...(j === rotulos.length - 1 ? { bottom: FINA2 } : {}) };
       });
+      if (j === 5) { const mx = Math.max(1, ...dados.dias.map(d => { const cc = dados.celula(d, i); return cc && cc.milTxt ? cc.milTxt.split('\n').length : 0; })); row.height = 14 * (mx + 1); }
       r++;
     }
   }
