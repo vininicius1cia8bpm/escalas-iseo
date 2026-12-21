@@ -129,7 +129,10 @@
   #menu a { counter-increment:itm; }
   #menu a .n::before { content:counter(itm, decimal-leading-zero); }
   #menu a .n { font-family:Consolas, 'Courier New', monospace; font-size:10.5px; color:#94a3b8; }
-  #menu a .dev { display:block; margin-top:1px; font-size:10.5px; font-weight:400; color:#a3adbf; letter-spacing:.1px; }
+  #menu a[data-soon] { position:relative; margin-top:12px; }
+  #menu a[data-soon]::before { content:""; position:absolute; top:-6px; left:20px; right:20px; height:1px; background:#cfd7e4; }
+  #menu a .cad { font-size:12px; margin-left:2px; }
+  #menu a .dev { display:block; margin-top:2px; font-size:11.5px; font-weight:400; color:#a3adbf; letter-spacing:.1px; }
   #menu a:hover { background:rgba(20,40,80,.05); }
   #menu a.ativo { background:rgba(47,111,219,.12); border-left-color:#2f6fdb; color:#12203b; font-weight:600; }
   #menu a.ativo .n { color:#2f6fdb; }
@@ -163,6 +166,8 @@
     header#lateral .marca { padding:12px 16px 8px; }
     #menu { flex-direction:row; overflow-x:auto; padding:0 8px; }
     #menu a { white-space:nowrap; padding:10px 12px; border-left:0; border-bottom:3px solid transparent; }
+    #menu a[data-soon] { margin-top:0; margin-left:12px; }
+    #menu a[data-soon]::before { top:8px; bottom:8px; left:-7px; right:auto; width:1px; height:auto; }
     #menu a.ativo { border-bottom-color:#2f6fdb; }
     button.menu-todos { margin:8px 16px; }
     header#lateral .rodape { flex-direction:row; flex-wrap:wrap; align-items:center; padding:8px 16px; margin-top:0; gap:10px; }
@@ -193,8 +198,7 @@
   body:not(.admin) #menu a[data-soon] { color:#a9b2c1; cursor:not-allowed; }
   body:not(.admin) #menu a[data-soon]:hover { background:transparent; }
   body:not(.admin) #menu a[data-soon] .n { color:#c3cad6; }
-  body:not(.admin) #menu a[data-soon]::after { content:"🔒"; margin-left:auto; flex-shrink:0; font-size:11px; opacity:.55; }
-  #menu a .bdg { margin-left:auto; background:#d93025; color:#fff; border-radius:10px; padding:0 7px; font-size:11px; font-weight:700; line-height:18px; }
+    #menu a .bdg { margin-left:auto; background:#d93025; color:#fff; border-radius:10px; padding:0 7px; font-size:11px; font-weight:700; line-height:18px; }
   table.usu, table.aud { border-collapse:collapse; width:100%; font-size:13px; }
   table.usu th, table.aud th { background:var(--azul); color:#fff; padding:6px 8px; text-align:left; }
   table.usu td, table.aud td { border-bottom:1px solid var(--borda); padding:6px 8px; vertical-align:top; text-align:left; }
@@ -527,7 +531,7 @@
   </section>
 
   <section class="card" id="cardDispensas">
-    <h2>9. Controle de dispensas <span class="peq">— dispensas dos militares e modelos</span></h2>
+    <h2>9. Controle de Dispensas <span class="peq">— dispensas dos militares e modelos</span></h2>
     <p class="peq" style="margin:0 0 8px"><b>Em construção (só administrador).</b> Para os demais usuários o botão aparece cinza, sem função. Esta área será usada para controlar as dispensas dos militares, mostrar modelos de dispensa etc.</p>
     <div id="dispConteudo" style="border:2px dashed #cbd5e4; border-radius:10px; padding:28px; text-align:center; color:#94a3b8">🚧 Área das dispensas — vazia por enquanto</div>
   </section>
