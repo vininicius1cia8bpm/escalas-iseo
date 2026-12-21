@@ -2395,7 +2395,7 @@ function ligarMinimizar() {
   };
   atualizarMenu = () => mostrar();
   if (menu) {
-    menu.innerHTML = SECS.map((s, i) => `<a data-sec="${s[0]}"${s[2] === 1 ? ' data-admin="1"' : ''}${s[2] === 2 ? ' data-soon="1"' : ''} role="button" tabindex="0"><span class="n"></span>${s[1]}</a>`).join('');
+    menu.innerHTML = SECS.map((s, i) => `<a data-sec="${s[0]}"${s[2] === 1 ? ' data-admin="1"' : ''}${s[2] === 2 ? ' data-soon="1"' : ''} role="button" tabindex="0"><span class="n"></span><span class="rot">${s[1]}${s[2] === 2 ? '<small class="dev">(em desenvolvimento)</small>' : ''}</span></a>`).join('');
     const ir = a => {
       if (a.dataset.soon && !state.admin) return; // botão cinza: "em breve"
       const id = a.dataset.sec;
