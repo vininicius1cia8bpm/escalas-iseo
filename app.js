@@ -2608,11 +2608,11 @@ async function iniciar() {
 iniciar();
 
 /* ===== Clima de Natal (temporário) =====
-   Liga sozinho em dezembro e DESLIGA SOZINHO depois do dia 26/12/2026.
+   Liga sozinho em dezembro e DESLIGA SOZINHO depois do dia 25/12/2026 (do dia 26 em diante entra o clima de Ano Novo).
    Para apagar de vez: basta apagar este bloco (ou mudar NATAL_FIM). */
 (function climaDeNatal() {
   const NATAL_INICIO = new Date(2026, 11, 1, 0, 0, 0);
-  const NATAL_FIM = new Date(2026, 11, 26, 23, 59, 59);
+  const NATAL_FIM = new Date(2026, 11, 25, 23, 59, 59);
   const agora = new Date();
   if (agora < NATAL_INICIO || agora > NATAL_FIM) return;
 
@@ -2650,6 +2650,54 @@ iniciar();
   const msg = document.createElement('div');
   msg.id = 'natalMsg';
   msg.textContent = '🎁 Feliz Natal e boas festas!';
+  const pai = marca ? marca.parentNode : document.querySelector('header#lateral');
+  if (pai) pai.insertBefore(msg, marca ? marca.nextSibling : null);
+})();
+
+/* =====================================================================
+   CLIMA DE ANO NOVO — TEMPORÁRIO (26/12/2026 a 03/01/2027)
+   Brasão da PMES com um selo dourado "2027" + frase "Feliz Ano Novo!". Cores claras, sem animação.
+   Liga sozinho no dia 26/12/2026 e DESLIGA SOZINHO depois do dia 03/01/2027.
+   Para apagar de vez: basta apagar este bloco (ou mudar ANO_NOVO_FIM). */
+(function climaDeAnoNovo() {
+  const ANO_NOVO_INICIO = new Date(2026, 11, 26, 0, 0, 0);
+  const ANO_NOVO_FIM = new Date(2027, 0, 3, 23, 59, 59);
+  const agora = new Date();
+  if (agora < ANO_NOVO_INICIO || agora > ANO_NOVO_FIM) return;
+
+  const st = document.createElement('style');
+  st.textContent = `
+    body.anonovo header#lateral .marca { padding-top: 28px; }
+    #lateral h1.an-h1 { display: flex; align-items: center; gap: 8px; }
+    .an-br { position: relative; flex: none; display: inline-block; width: 50px; height: 45px; }
+    .an-br img { display: block; width: 50px; height: 45px; }
+    .an-selo { position: absolute; left: -12px; bottom: 3px; width: 25px; height: 25px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff4c2, #f0c24b 70%); border: 1.5px solid #d4a017; color: #6b4e00; font: 700 7px/25px Arial, sans-serif; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+    #anMsg { display: inline-block; align-self: flex-start; margin: 10px 20px; padding: 3px 10px; background: #fff8e3; border: 1px dashed #e6c878; border-radius: 20px; color: #9a7416; font-size: 10px; font-weight: 600; line-height: 1.35; }
+    @media print { #anMsg { display: none !important; } }
+  `;
+  document.head.appendChild(st);
+  document.body.classList.add('anonovo');
+
+  const h1 = document.querySelector('header#lateral h1');
+  if (h1 && /^GESTÃO ISEO$/.test(h1.textContent.trim())) {
+    h1.textContent = '🎆 GESTÃO ISEO';
+    import('./brasoes.js').then(m => {   // brasão da PMES com o selo 2027 (se falhar, fica o título com o foguete)
+      if (!m.BRASAO_PM || !m.BRASAO_PM.b64) return;
+      h1.textContent = '';
+      h1.classList.add('an-h1');
+      const br = document.createElement('span');
+      br.className = 'an-br';
+      br.innerHTML = `<img alt="" src="data:image/png;base64,${m.BRASAO_PM.b64}"><span class="an-selo">2027</span>`;
+      const nome = document.createElement('span');
+      nome.textContent = 'GESTÃO ISEO';
+      h1.append(br, nome);
+    }).catch(() => {});
+  }
+
+  const marca = document.querySelector('header#lateral .marca');
+  const msg = document.createElement('div');
+  msg.id = 'anMsg';
+  msg.textContent = 'Feliz Ano Novo!';
   const pai = marca ? marca.parentNode : document.querySelector('header#lateral');
   if (pai) pai.insertBefore(msg, marca ? marca.nextSibling : null);
 })();
