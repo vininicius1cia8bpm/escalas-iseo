@@ -188,9 +188,10 @@ export async function gerarPlanilha(ExcelJS, res, filtro, cotasCalc, feriados = 
     linha(8, 'QUANTIDADE DE VRTE', c => c.vrte, T.vrte, c => ({ size: 11, fill: c.saldo === 0 && c.recebida > 0 ? 'FFA9D08E' : undefined }));
     linha(10, 'VRTE EXECUTADO', c => c.vrteExec, T.vrteExec);
     linha(12, 'SALDO DE VRTE', c => c.vrteSaldo, T.vrteSaldo, verm);
+    linha(14, 'TOTAL DE VRTE RECEBIDO (recebida + acréscimos)', c => c.vrte, T.vrte);
     if (cotasCalc.linhas.some(c => c.subLinhas)) { // cotas subdivididas por carga horária
-      linha(14, 'SALDO POR CARGA HORÁRIA (recebido - executado)', c => (c.subLinhas ? c.subLinhas.map(l => `${l.h} h: recebeu ${l.recebida} · usou ${l.executada} · saldo ${l.saldo}`).join('\n') : ''), '', () => ({ size: 10 }));
-      wc.getRow(14).height = 52;
+      linha(16, 'SALDO POR CARGA HORÁRIA (recebido - executado)', c => (c.subLinhas ? c.subLinhas.map(l => `${l.h} h: recebeu ${l.recebida} · usou ${l.executada} · saldo ${l.saldo}`).join('\n') : ''), '', () => ({ size: 10 }));
+      wc.getRow(16).height = 52;
     }
   }
   return wb.xlsx.writeBuffer();
