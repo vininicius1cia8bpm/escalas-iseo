@@ -2444,7 +2444,7 @@ function ligarMinimizar() {
     aplicar(card, b);
   }
   // ===== menu lateral: uma seção por vez, ou "Expandir todos" =====
-  const SECS = [['cardProg', 'Programação semanal'], ['cardEscalas', 'Escalas adicionadas'], ['cardCotas', 'Cotas de ISEO'], ['cardRelatorio', 'Relatório'], ['cardControle', 'Conferência (E-DOCS)'], ['cardHorarios', 'Conferência de horários', 1], ['cardUsuarios', 'Usuários e acessos', 1], ['cardAuditoria', 'Auditoria', 1], ['cardDispensas', 'Controle de Dispensas', 2]];
+  const SECS = [['cardProg', 'Programação semanal', 0, '📅', '#3b82f6'], ['cardEscalas', 'Escalas adicionadas', 0, '📋', '#8b5cf6'], ['cardCotas', 'Cotas de ISEO', 0, '📊', '#10b981'], ['cardRelatorio', 'Relatório (CI P4)', 0, '📄', '#f59e0b'], ['cardControle', 'Conferência (E-DOCS)', 0, '✅', '#14b8a6'], ['cardHorarios', 'Conferência de horários', 1, '⏱️', '#ef6c4a'], ['cardUsuarios', 'Usuários e acessos', 1, '👥', '#6366f1'], ['cardAuditoria', 'Auditoria', 1, '🔍', '#64748b'], ['cardDispensas', 'Controle de Dispensas', 2, '🔒', '#cbd5e1']];
   let secao = 'cardProg';
   try { secao = localStorage.getItem('iseo:secao') || 'cardProg'; } catch (e) {}
   if (secao !== 'todos' && !SECS.some(s => s[0] === secao)) secao = 'cardProg';
@@ -2467,7 +2467,7 @@ function ligarMinimizar() {
   };
   atualizarMenu = () => mostrar();
   if (menu) {
-    menu.innerHTML = SECS.map((s, i) => `<a data-sec="${s[0]}"${s[2] === 1 ? ' data-admin="1"' : ''}${s[2] === 2 ? ' data-soon="1"' : ''} role="button" tabindex="0"><span class="n"></span><span class="rot">${s[1]}${s[2] === 2 ? ' <span class="cad">🔒</span><small class="dev">(em desenvolvimento)</small>' : ''}</span></a>`).join('');
+    menu.innerHTML = SECS.map((s, i) => `<a data-sec="${s[0]}"${s[2] === 1 ? ' data-admin="1"' : ''}${s[2] === 2 ? ' data-soon="1"' : ''} role="button" tabindex="0"><span class="ic" style="background:${s[4]}">${s[3]}</span><span class="rot">${s[1]}${s[2] === 2 ? '<small class="dev">(em desenvolvimento)</small>' : ''}</span></a>`).join('');
     const ir = a => {
       if (a.dataset.soon && !state.admin) return; // botão cinza: "em breve"
       const id = a.dataset.sec;

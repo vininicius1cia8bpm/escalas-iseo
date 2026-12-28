@@ -140,19 +140,16 @@
   header#lateral .marca { padding:20px 20px 16px; border-bottom:1px solid rgba(20,40,80,.1); }
   header#lateral h1 { font-family:Georgia, 'Times New Roman', serif; font-size:21px; font-weight:700; margin:0; flex:none; letter-spacing:.2px; color:#12203b; }
   header#lateral .marca-sub { font-family:Consolas, 'Courier New', monospace; font-size:10px; letter-spacing:1.6px; color:#7384a0; margin-top:6px; }
-  #menu { display:flex; flex-direction:column; padding:10px 0; }
-  #menu a { display:flex; align-items:baseline; gap:10px; padding:11px 20px; color:#2c3a55; text-decoration:none; font-size:14px; cursor:pointer; border-left:3px solid transparent; }
-  #menu { counter-reset:itm; }
-  #menu a { counter-increment:itm; }
-  #menu a .n::before { content:counter(itm, decimal-leading-zero); }
-  #menu a .n { font-family:Consolas, 'Courier New', monospace; font-size:10.5px; color:#94a3b8; }
-  #menu a[data-soon] { position:relative; margin-top:12px; }
-  #menu a[data-soon]::before { content:""; position:absolute; top:-6px; left:20px; right:20px; height:1px; background:#cfd7e4; }
-  #menu a .cad { font-size:12px; margin-left:2px; }
+  #menu { display:flex; flex-direction:column; padding:10px 10px; }
+  #menu a { display:flex; align-items:center; gap:11px; padding:6px 8px; margin:2px 0; border-radius:10px; color:#1c2a45; text-decoration:none; font-size:14.5px; font-weight:600; cursor:pointer; }
+  #menu a .ic { flex:none; width:32px; height:32px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:16px; line-height:1; color:#fff; box-shadow:0 1px 2px rgba(20,40,80,.18); }
+  #menu a .rot { line-height:1.25; text-transform:uppercase; letter-spacing:.2px; font-size:13px; }
+  #menu a .rot small.dev { text-transform:none; letter-spacing:.1px; }
+  #menu a[data-soon] { position:relative; margin-top:14px; }
+  #menu a[data-soon]::before { content:""; position:absolute; top:-8px; left:8px; right:8px; height:1px; background:#cfd7e4; }
   #menu a .dev { display:block; margin-top:2px; font-size:11.5px; font-weight:400; color:#a3adbf; letter-spacing:.1px; }
   #menu a:hover { background:rgba(20,40,80,.05); }
-  #menu a.ativo { background:rgba(47,111,219,.12); border-left-color:#2f6fdb; color:#12203b; font-weight:600; }
-  #menu a.ativo .n { color:#2f6fdb; }
+  #menu a.ativo { background:#eef3fb; box-shadow:inset 0 0 0 2px #2f6fdb; color:#10203f; }
   button.menu-todos { margin:6px 16px 0; padding:9px 12px; border-radius:8px; border:1px dashed #b4c3dc; background:transparent; color:#2c3a55; font-size:13px; font-weight:600; }
   button.menu-todos:hover { background:rgba(20,40,80,.05); }
   header#lateral .rodape { margin-top:auto; padding:16px 16px 18px; display:flex; flex-direction:column; align-items:stretch; gap:12px; border-top:1px solid rgba(20,40,80,.1); }
@@ -181,11 +178,11 @@
     body { display:block; }
     header#lateral { position:static; height:auto; }
     header#lateral .marca { padding:12px 16px 8px; }
-    #menu { flex-direction:row; overflow-x:auto; padding:0 8px; }
-    #menu a { white-space:nowrap; padding:10px 12px; border-left:0; border-bottom:3px solid transparent; }
-    #menu a[data-soon] { margin-top:0; margin-left:12px; }
-    #menu a[data-soon]::before { top:8px; bottom:8px; left:-7px; right:auto; width:1px; height:auto; }
-    #menu a.ativo { border-bottom-color:#2f6fdb; }
+    #menu { flex-direction:row; overflow-x:auto; padding:4px 8px 6px; }
+    #menu a { white-space:nowrap; padding:5px 10px 5px 6px; margin:0 2px; font-size:13.5px; }
+    #menu a .ic { width:28px; height:28px; font-size:14px; }
+    #menu a[data-soon] { margin-top:0; margin-left:14px; }
+    #menu a[data-soon]::before { top:6px; bottom:6px; left:-8px; right:auto; width:1px; height:auto; }
     button.menu-todos { margin:8px 16px; }
     header#lateral .rodape { flex-direction:row; flex-wrap:wrap; align-items:center; padding:8px 16px; margin-top:0; gap:10px; }
     header#lateral .usr { padding:6px 10px; }
@@ -214,7 +211,7 @@
   .tipo-c.dispensa { background:#fbdcdc; color:#a32020; } .tipo-c.verificar { background:#fff0c9; color:#8a5a00; }
   body:not(.admin) #menu a[data-soon] { color:#a9b2c1; cursor:not-allowed; }
   body:not(.admin) #menu a[data-soon]:hover { background:transparent; }
-  body:not(.admin) #menu a[data-soon] .n { color:#c3cad6; }
+  body:not(.admin) #menu a[data-soon] .ic { background:#dfe4ec !important; }
     #menu a .bdg { margin-left:auto; background:#d93025; color:#fff; border-radius:10px; padding:0 7px; font-size:11px; font-weight:700; line-height:18px; }
   table.usu, table.aud { border-collapse:collapse; width:100%; font-size:13px; }
   table.usu th, table.aud th { background:var(--azul); color:#fff; padding:6px 8px; text-align:left; }
