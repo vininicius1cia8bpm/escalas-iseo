@@ -511,7 +511,7 @@ async function realocarCota(ids) {
   toast((mudaram ? `${mudaram} escala(s) realocada(s) para ${cota ? cota.nome : 'sem cota'}.` : `As escalas já estavam em ${cota ? cota.nome : 'sem cota'}; tudo foi recalculado e atualizado.`) + (apagadas.length ? ` A cota vazia “${apagadas.join('”, “')}” foi retirada.` : ''), 6000);
 }
 
-function renderTudo() { ajustarMes(); renderMes(); renderAntig(); renderEscalas(); renderTaxas(); renderCotas(); renderTabelas(); renderControle(); renderProg(); renderHorarios(); }
+function renderTudo() { ajustarMes(); renderMes(); renderAntig(); renderEscalas(); renderTaxas(); renderCotas(); renderTabelas(); renderControle(); renderProg(); renderHorarios(); renderDecendio(); }
 
 function renderAntig() {
   const a = state.antig;
@@ -546,7 +546,7 @@ function abrirAuditoria(cotaId) {
     `<table><thead><tr><th>Escala</th><th>Data(s)</th><th>Horas</th><th>Militares</th><th>Valor de cada</th><th>VRTE</th></tr></thead><tbody>` +
     r.linhas.map(l => `<tr><td class="esq">${esc(l.nome)}</td><td>${esc(l.datas.map(L.fmtDataBR).join(', '))}</td><td>${h(l.horas)}</td><td>${l.noMes}${l.fora || l.semData ? ` <span class="erro">(de ${l.total} lidos)</span>` : ''}</td><td>${Number(state.taxas[l.horas]) || 0}</td><td><b>${l.vrte}</b></td></tr>`).join('') +
     `<tr><td class="esq"><b>TOTAL (${r.linhas.length} escalas)</b></td><td></td><td></td><td><b>${r.executadaN}</b></td><td></td><td><b>${r.executadaVrte}</b></td></tr></tbody></table>` +
-    (r.lotes.length ? `<div class="peq" style="margin-top:8px"><b>Remessas de VRTE recebidas:</b> ${r.lotes.map(l => `${l.i}ª: ${l.total}${l.de ? ' (veio de ' + esc(l.de) + ')' : ''}`).join(' · ')}</div>` : '') +
+    (r.lotes.length ? `<div class="peq" style="margin-top:8px"><b>Remessas de VRTE recebidas:</b> ${r.lotes.map(l => `${l.i}ª: ${l.total}${l.data ? ' em ' + esc(L.fmtDataBR(l.data)) : ' (sem data)'}${l.de ? ' (veio de ' + esc(l.de) + ')' : ''}`).join(' · ')}</div>` : '') +
     (r.subPorHora.length && r.lotes.some(l => l.subVrte) ? `<div class="peq" style="margin-top:4px"><b>Subdivisão por hora (recebido × executado):</b> ${r.subPorHora.map(x => `${x.h} h: ${x.recebida} × ${x.executada} (saldo ${x.recebida - x.executada})`).join(' · ')}</div>` : '');
   const dlg = $('#dlgAudit'); $('#audFechar').onclick = () => dlg.close(); dlg.showModal();
 }
@@ -702,20 +702,24 @@ function renderCotas() {
     const estado = l.dif > 0 ? `<span class="sub-st falta">faltam <b>${l.dif}</b></span>` : l.dif < 0 ? `<span class="sub-st passou">passou <b>${-l.dif}</b></span>` : (l.temSub ? '<span class="sub-st ok">✓ confere</span>' : '');
     const chaveSub = `${x.id}:${i}`;
     return `<div class="sub"><button class="acao sai sub-x" data-subclose="${chaveSub}" title="${l.temSub ? 'Remover a subdivisão deste VRTE' : 'Fechar sem subdividir'}">✕</button><div class="sub-t">ISEO recebidos por carga horária</div><div class="sub-grid">` +
-      [6, 8, 12].map(h => `<div class="sub-c"><span class="sub-h">${h} h</span><input type="number" min="0" class="entra sub-in" data-cota="${x.id}" data-lote="${i}" data-sub="${h}" value="${l.subQ[h] || ''}"><span class="sub-r">${l.subQ[h] * (Number(state.taxas[h]) || 0)} VRTE</span></div>`).join('') +
+      [6, 8, 12].map(h => `<div class="sub-c"><span class="sub-h">${h} h</span><input type="number" min="0" class="entra sub-in" data-cota="${x.id}" data-lote="${i}" data-sub="${h}" value="${l.subQ[h] || ''}"${!l.data && !(l.vrte > 0 || l.temSub) ? ' disabled title="Informe primeiro a data do recebimento"' : ''}><span class="sub-r">${l.subQ[h] * (Number(state.taxas[h]) || 0)} VRTE</span></div>`).join('') +
       `</div><div class="sub-soma">soma: <b>${l.subVrte} VRTE</b> ${estado}</div></div>`;
   };
   // células do VRTE recebido: uma caixa por remessa (a 1ª e os acréscimos); botões numa linha só
   const celVrte = x => {
-    const lotes = x.lotes.length ? x.lotes : [{ vrte: 0, subQ: { 6: 0, 8: 0, 12: 0 }, temSub: false, subVrte: 0, total: 0, auto: false, dif: 0 }];
+    const lotes = x.lotes.length ? x.lotes : [{ vrte: 0, subQ: { 6: 0, 8: 0, 12: 0 }, temSub: false, subVrte: 0, total: 0, auto: false, dif: 0, data: '' }];
     return lotes.map((l, i) => {
       const chave = `${x.id}:${i}`, aberto = l.temSub || state.subAberto.has(chave), ultimo = i === lotes.length - 1;
       const botoes = (aberto ? '' : `<button class="acao" data-subtoggle="${chave}" title="Subdividir este VRTE por carga horária (6 h, 8 h e 12 h)"><span class="ic">🕒</span> Subdividir</button>`) +
         (ultimo ? `<button class="acao mais" data-loteadd="${x.id}" title="Acrescentar mais uma remessa de VRTE recebida neste mês"><span class="ic">＋</span> Acrescentar</button>` : '');
-      return `<div class="lote" style="${i ? 'border-top:1px dashed #c9d3e6;margin-top:6px;padding-top:6px' : ''}">` +
-        `<div class="lote-linha"><span class="lote-tag">${i ? `Acrésc. ${i}` : 'Recebida'}</span>` +
-        `<input type="number" min="0" class="entra" style="width:84px;text-align:center" data-cota="${x.id}" data-lote="${i}" data-campo="vrte" value="${l.auto ? '' : l.vrte || ''}" placeholder="${l.auto ? l.total : ''}">` +
-        (i ? `<button class="acao sai" data-lotedel="${x.id}:${i}" title="Excluir este acréscimo">✕</button>` : '') + '</div>' +
+      const bloq = !l.data && !(l.vrte > 0 || l.temSub), falta = !l.data, tem = l.vrte > 0 || l.temSub;
+      return `<div class="lote${falta ? ' falta' : ''}">` +
+        `<div class="lote-top"><span class="lote-tag">${i ? `Acréscimo ${i}` : 'Recebida'}</span>` + (i ? `<button class="acao sai" data-lotedel="${x.id}:${i}" title="Excluir este acréscimo">✕</button>` : '') + '</div>' +
+        `<div class="lote-campos">` +
+        `<label class="lc"><span class="lc-r">📅 Recebido em *</span><input type="date" class="entra lc-data" data-cota="${x.id}" data-lote="${i}" data-campo="data" value="${esc(l.data || '')}" title="Data em que este VRTE foi recebido (obrigatória: a P3 usa para saber o que já tinha chegado em cada decêndio)"></label>` +
+        `<label class="lc"><span class="lc-r">VRTE</span><input type="number" min="0" class="entra lc-vrte" data-cota="${x.id}" data-lote="${i}" data-campo="vrte" value="${l.auto ? '' : l.vrte || ''}" placeholder="${l.auto ? l.total : ''}"${bloq ? ' disabled title="Informe primeiro a data do recebimento"' : ''}></label>` +
+        '</div>' +
+        (falta ? `<div class="lote-aviso">${tem ? '⚠ Sem data: informe a data do recebimento' : '⬆ Informe a data para liberar o VRTE'}</div>` : '') +
         (aberto ? subForm(x, l, i) : '') + (botoes ? `<div class="acoes-linha">${botoes}</div>` : '') + '</div>';
     }).join('') + (x.temSub && x.semSubVrte ? `<div class="erro peq">${x.semSubVrte} VRTE ainda sem subdividir</div>` : '');
   };
@@ -1847,7 +1851,13 @@ function ligarEventos() {
     const id = e.target.dataset.cota; if (!id) return;
     const c = state.cotas.find(x => x.id === id), m = mesEditavel(c), i = Number(e.target.dataset.lote) || 0;
     while (m.lotes.length <= i) m.lotes.push({});
+    if (e.target.dataset.campo === 'data') { // data do recebimento: obrigatória em toda remessa
+      const dt = String(e.target.value || '');
+      if (!/^20\d\d-\d\d-\d\d$/.test(dt)) { toast(m.lotes[i].vrte > 0 || m.lotes[i].sub ? 'A data do recebimento é obrigatória: não dá para apagar.' : 'Informe uma data válida.'); renderCotas(); return; }
+      m.lotes[i].data = dt; await store.saveCotas(state.cotas); renderCotas(); return;
+    }
     const val = Math.max(0, Number(e.target.value) || 0);
+    if (val > 0 && !m.lotes[i].data) { toast('Informe primeiro a data do recebimento desta remessa.', 5000); renderCotas(); return; }
     if (e.target.dataset.sub) m.lotes[i].sub = { ...(m.lotes[i].sub || {}), [e.target.dataset.sub]: val };
     else m.lotes[i].vrte = val;
     await store.saveCotas(state.cotas); renderCotas();
@@ -2419,9 +2429,71 @@ function ligarAuditoria() {
 // =====================================================================
 // INÍCIO
 // =====================================================================
+// ===== Decêndio (P3): previsto, executada, efetivo e média até o dia 10, 20 e fim do mês =====
+const fmtVirg = (n, d = 1) => (Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—');
+const decChave = (mes, k) => `iseo:dec:${mes}:${k}`;
+function decEfetivoSalvo(mes, k) { try { const v = localStorage.getItem(decChave(mes, k)); return v ? Number(v) : 0; } catch (e) { return 0; } }
+function dadosDecendio() {
+  const mes = ($('#dcMes') && $('#dcMes').value) || mesCotas();
+  const cs = cotasMes(mes);
+  return { mes, cs, per: L.datasDecendio(mes).map(ate => ({ ate, r: L.decendio(state.escalas, cs, state.taxas, mes, ate) })) };
+}
+function textoDecendio(mes, p) {
+  const dia = L.fmtDataBR(p.ate);
+  const ef = decEfetivoSalvo(mes, p.ate.slice(8)) || p.r.efetivo;
+  return `P3 — DECÊNDIO (acumulado de 01/${mes.slice(5, 7)}/${mes.slice(0, 4)} até ${dia})\n` +
+    `ISEO PREVISTA: ${p.r.previstoMes} VRTE\n` +
+    `ISEO EXECUTADA: ${p.r.executada.vrte} VRTE\n` +
+    `EFETIVO VOLUNTÁRIO PARA ISEO: ${ef}\n` +
+    `MÉDIA DE ISEO/ME: ${fmtVirg(ef ? p.r.executada.vrte / ef : NaN)} VRTE por militar (${fmtVirg(ef ? p.r.executada.n / ef : NaN)} escalas por militar)`;
+}
+function renderDecendio() {
+  const box = $('#dcConteudo'); if (!box) return;
+  if (!$('#dcMes').value) $('#dcMes').value = mesCotas();
+  const { mes, per } = dadosDecendio();
+  const cab = per.map((p, i) => `<th>Até ${L.fmtDataBR(p.ate).slice(0, 5)}${i < 2 ? '' : ' <span class="peq">(fim do mês)</span>'}</th>`).join('');
+  const linha = (rot, f, dica = '') => `<tr><th title="${esc(dica)}">${rot}</th>${per.map(p => `<td>${f(p)}</td>`).join('')}</tr>`;
+  const efOf = p => decEfetivoSalvo(mes, p.ate.slice(8)) || p.r.efetivo;
+  const tab = `<table class="dec"><thead><tr><th></th>${cab}</tr></thead><tbody>` +
+    linha('ISEO PREVISTA <span class="peq">(VRTE do mês)</span>', p => `<b>${p.r.previstoMes}</b>${p.r.aReceber ? `<div class="peq">já recebido até a data: ${p.r.previsto}<br>chega depois: ${p.r.aReceber}</div>` : ''}`, 'Total de VRTE da cota no mês. Embaixo: quanto já tinha chegado até a data e quanto chega depois.') +
+    linha('ISEO EXECUTADA <span class="peq">(VRTE)</span>', p => `<b>${p.r.executada.vrte}</b><div class="peq">${p.r.executada.n} escalas${Object.keys(p.r.executada.porHoras).length ? ' · ' + Object.keys(p.r.executada.porHoras).sort((x, y) => x - y).map(h => (+h ? h + ' h' : 'sem hora') + ': ' + p.r.executada.porHoras[h]).join(' · ') : ''}</div>`, 'Soma do VRTE dos militares escalados do dia 1 até a data.') +
+    linha('EFETIVO VOLUNTÁRIO PARA ISEO', p => `<input type="number" min="0" class="entra dc-ef" style="width:70px;text-align:center" data-k="${p.ate.slice(8)}" value="${decEfetivoSalvo(mes, p.ate.slice(8)) || ''}" placeholder="${p.r.efetivo}"><div class="peq">sugerido: ${p.r.efetivo} militar(es) diferentes escalados</div>`, 'O programa sugere quantos militares diferentes foram escalados. Se o efetivo voluntário for outro número, digite aqui.') +
+    linha('MÉDIA DE ISEO/ME', p => { const ef = efOf(p); return `<b>${fmtVirg(ef ? p.r.executada.vrte / ef : NaN)}</b> <span class="peq">VRTE por militar</span><div class="peq">${fmtVirg(ef ? p.r.executada.n / ef : NaN)} escalas por militar</div>`; }, 'Executada ÷ efetivo. Mostro o resultado em VRTE (fórmula da P3) e em quantidade de escalas.') +
+    `<tr class="dc-cp"><th></th>${per.map((p, i) => `<td><button class="mini" data-dccopiar="${i}">📋 Copiar texto</button></td>`).join('')}</tr></tbody></table>`;
+  // remessas de VRTE: o que já tinha chegado em cada data
+  const rem = per[0].r.remessas;
+  const tabRem = rem.length ? `<table class="dec"><thead><tr><th>Remessa de VRTE</th><th>Recebida em</th><th>VRTE</th>${per.map(p => `<th>Até ${L.fmtDataBR(p.ate).slice(0, 5)}</th>`).join('')}</tr></thead><tbody>` +
+    [...rem].sort((x, y) => (x.data || '0').localeCompare(y.data || '0')).map(x => `<tr><td class="esq">${esc(x.cota)}${x.i ? ` <span class="peq">(acrésc. ${x.i})</span>` : ''}</td><td>${x.data ? esc(L.fmtDataBR(x.data)) : '<span class="erro">⚠ sem data</span>'}</td><td>${x.vrte}</td>${per.map(p => `<td>${!x.data ? '<span class="peq">conta (sem data)</span>' : x.data <= p.ate ? '<span class="ok">✓ já recebida</span>' : '<span class="peq">ainda não</span>'}</td>`).join('')}</tr>`).join('') + '</tbody></table>' : '<div class="vazio">Nenhum VRTE recebido lançado neste mês nas cotas.</div>';
+  // avisos
+  const r0 = per[2].r, av = [];
+  if (r0.semDataN) av.push(`${r0.semDataN} remessa(s) de VRTE (${r0.semDataVrte} VRTE) estão <b>sem data de recebimento</b>: contam como recebidas desde o início do mês. Abra “Cotas de ISEO” e informe a data.`);
+  if (r0.semHorasN) av.push(`${r0.semHorasN} lançamento(s) estão em escala <b>sem carga horária</b> (6/8/12 h) e valem 0 VRTE.`);
+  if (r0.semDataEscN) av.push(`${r0.semDataEscN} militar(es) escalados <b>sem data</b> não entram em nenhum período.`);
+  const semCota = r0.exCota._sem; if (semCota) av.push(`${semCota.n} lançamento(s) estão em escalas <b>sem cota</b> (${semCota.vrte} VRTE): entram na executada, mas não debitam de nenhuma cota.`);
+  box.innerHTML = tab + (av.length ? `<div class="aviso" style="margin-top:10px">${av.map(t => '⚠ ' + t).join('<br>')}</div>` : '<div class="peq" style="margin-top:8px">✓ Sem pendências nos dados deste mês.</div>') +
+    `<h3 style="margin:16px 0 6px;font-size:14px">Remessas de VRTE e o que já tinha chegado em cada data</h3>` + tabRem +
+    `<div class="peq" style="margin-top:8px">Os valores são <b>acumulados desde o dia 1</b>. “Previsto” é o total do mês (como a P3 pede); o quadro abaixo mostra o que já tinha chegado em cada data. Executada = VRTE dos militares escalados (data da escala) até o dia. O efetivo sugerido conta os militares diferentes (pelo RG) escalados até o dia.</div>`;
+}
+function ligarDecendio() {
+  const mes = $('#dcMes'); if (!mes) return;
+  mes.addEventListener('change', renderDecendio);
+  $('#dcConteudo').addEventListener('change', e => {
+    if (!e.target.classList.contains('dc-ef')) return;
+    const m = $('#dcMes').value, v = Math.max(0, Math.round(Number(e.target.value)) || 0);
+    try { if (v) localStorage.setItem(decChave(m, e.target.dataset.k), String(v)); else localStorage.removeItem(decChave(m, e.target.dataset.k)); } catch (er) {}
+    renderDecendio();
+  });
+  $('#dcConteudo').addEventListener('click', async e => {
+    const b = e.target.closest('[data-dccopiar]'); if (!b) return;
+    const d = dadosDecendio(), p = d.per[+b.dataset.dccopiar], t = textoDecendio(d.mes, p);
+    try { await navigator.clipboard.writeText(t); toast('Texto copiado.'); } catch (er) { window.prompt('Copie o texto (Ctrl+C):', t); }
+    auditar('Copiou texto do decêndio (P3)', `${d.mes} até ${L.fmtDataBR(p.ate)}`);
+  });
+}
+
 // Minimizar quadros (1 a 4): fica só o título; lembra a escolha neste navegador
 function ligarMinimizar() {
-  const ids = ['cardEscalas', 'cardCotas', 'cardProg', 'cardRelatorio', 'cardControle', 'cardHorarios', 'cardUsuarios', 'cardAuditoria', 'cardDispensas'];
+  const ids = ['cardEscalas', 'cardCotas', 'cardProg', 'cardRelatorio', 'cardDecendio', 'cardControle', 'cardHorarios', 'cardUsuarios', 'cardAuditoria', 'cardDispensas'];
   let min = {};
   try { min = JSON.parse(localStorage.getItem('iseo:min') || '{}') || {}; } catch (e) {}
   const salvar = () => { try { localStorage.setItem('iseo:min', JSON.stringify(min)); } catch (e) {} };
@@ -2444,7 +2516,7 @@ function ligarMinimizar() {
     aplicar(card, b);
   }
   // ===== menu lateral: uma seção por vez, ou "Expandir todos" =====
-  const SECS = [['cardProg', 'Programação semanal', 0, '📅', '#3b82f6'], ['cardEscalas', 'Escalas adicionadas', 0, '📋', '#8b5cf6'], ['cardCotas', 'Cotas de ISEO', 0, '📊', '#10b981'], ['cardRelatorio', 'Relatório (CI P4)', 0, '📄', '#f59e0b'], ['cardControle', 'Conferência (E-DOCS)', 0, '✅', '#14b8a6'], ['cardHorarios', 'Conferência de horários', 1, '⏱️', '#ef6c4a'], ['cardUsuarios', 'Usuários e acessos', 1, '👥', '#6366f1'], ['cardAuditoria', 'Auditoria', 1, '🔍', '#64748b'], ['cardDispensas', 'Controle de Dispensas', 2, '🔒', '#cbd5e1']];
+  const SECS = [['cardProg', 'Programação semanal', 0, '📅', '#3b82f6'], ['cardEscalas', 'Escalas adicionadas', 0, '📋', '#8b5cf6'], ['cardCotas', 'Cotas de ISEO', 0, '📊', '#10b981'], ['cardRelatorio', 'Relatório (CI P4)', 0, '📄', '#f59e0b'], ['cardDecendio', 'Decêndio (P3)', 1, '🗓️', '#0ea5e9'], ['cardControle', 'Conferência (E-DOCS)', 0, '✅', '#14b8a6'], ['cardHorarios', 'Conferência de horários', 1, '⏱️', '#ef6c4a'], ['cardUsuarios', 'Usuários e acessos', 1, '👥', '#6366f1'], ['cardAuditoria', 'Auditoria', 1, '🔍', '#64748b'], ['cardDispensas', 'Controle de Dispensas', 2, '🔒', '#cbd5e1']];
   let secao = 'cardProg';
   try { secao = localStorage.getItem('iseo:secao') || 'cardProg'; } catch (e) {}
   if (secao !== 'todos' && !SECS.some(s => s[0] === secao)) secao = 'cardProg';
@@ -2497,7 +2569,7 @@ function pintarUsuario(nome, perfilTxt, email) {
 }
 
 async function iniciar() {
-  ligarEventos(); ligarProg(); ligarHorarios(); ligarUsuarios(); ligarAuditoria();
+  ligarEventos(); ligarProg(); ligarHorarios(); ligarDecendio(); ligarUsuarios(); ligarAuditoria();
   ligarDesfazer();
   ligarMinimizar();
   if (!firebaseConfig) {

@@ -144,6 +144,27 @@
   #menu a { display:flex; align-items:center; gap:11px; padding:6px 8px; margin:2px 0; border-radius:10px; color:#1c2a45; text-decoration:none; font-size:14.5px; font-weight:600; cursor:pointer; }
   #menu a .ic { flex:none; width:32px; height:32px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:16px; line-height:1; color:#fff; box-shadow:0 1px 2px rgba(20,40,80,.18); }
   #menu a .rot { line-height:1.25; text-transform:uppercase; letter-spacing:.2px; font-size:13px; }
+  .lote { background:#f9fbfe; border:1px solid #d6e0ef; border-radius:10px; padding:7px 8px 8px; margin:6px 0; text-align:left; }
+  .lote.falta { border-color:#e8a9a4; background:#fffafa; }
+  .lote-top { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px; min-height:20px; }
+  .lote-top .lote-tag { margin:0; font-size:10.5px; background:#e6edf8; color:#3f5a8a; }
+  .lote-campos { display:grid; grid-template-columns:minmax(0,1fr) 78px; gap:7px; align-items:end; }
+  .lc { display:flex; flex-direction:column; gap:2px; margin:0; font-weight:400; }
+  .lc-r { font-size:10px; font-weight:700; letter-spacing:.3px; text-transform:uppercase; color:#6a7b99; white-space:nowrap; }
+  .lote input.lc-data, .lote input.lc-vrte { width:100%; box-sizing:border-box; height:30px; padding:2px 6px; font-size:13px; border:1px solid #b9c6dd; border-radius:7px; background:#fff; }
+  .lote input.lc-vrte { text-align:center; font-weight:700; font-size:14px; }
+  .lote input.lc-data { font-size:12.5px; }
+  .lote.falta input.lc-data { border-color:#d93025; background:#fff4f3; }
+  .lote input:disabled { background:#eef1f6; color:#9aa6ba; cursor:not-allowed; }
+  .lote-aviso { margin-top:5px; padding:3px 7px; border-radius:6px; background:#fdeceb; color:#b3261e; font-size:11px; font-weight:600; text-align:center; }
+  .lote .acoes-linha { margin-top:7px; }
+  table.dec { border-collapse:collapse; width:100%; font-size:13px; margin-top:8px; }
+  table.dec th, table.dec td { border:1px solid var(--borda); padding:7px 9px; text-align:center; vertical-align:top; }
+  table.dec thead th { background:var(--azul); color:#fff; }
+  table.dec thead .peq { color:#cfe0f7; }
+  table.dec tbody th { text-align:left; background:#f3f6fb; font-size:12.5px; }
+  table.dec td.esq { text-align:left; }
+  table.dec .dc-cp th, table.dec .dc-cp td { background:#fafbfd; }
   #menu a .rot small.dev { text-transform:none; letter-spacing:.1px; }
   #menu a[data-soon] { position:relative; margin-top:14px; }
   #menu a[data-soon]::before { content:""; position:absolute; top:-8px; left:8px; right:8px; height:1px; background:#cfd7e4; }
@@ -189,7 +210,7 @@
     header#lateral #btnSair { width:auto; }
     body > main { padding:12px 10px 40px; }
   }
-  body:not(.admin) #cardDispensas, body:not(.admin) #cardHorarios, body:not(.admin) #cardUsuarios, body:not(.admin) #cardAuditoria, body:not(.admin) #menu a[data-admin] { display:none !important; }
+  body:not(.admin) #cardDecendio, body:not(.admin) #cardDispensas, body:not(.admin) #cardHorarios, body:not(.admin) #cardUsuarios, body:not(.admin) #cardAuditoria, body:not(.admin) #menu a[data-admin] { display:none !important; }
   table.hor { border-collapse:collapse; width:100%; font-size:13px; }
   table.hor th { background:#1f3864; color:#fff; padding:6px 8px; text-align:left; font-weight:600; }
   table.hor td { border-bottom:1px solid #dfe5ef; padding:6px 8px; vertical-align:top; text-align:left; }
@@ -456,6 +477,14 @@
     <div class="peq legdata">Cor da data: <b class="dazul">azul</b> = segunda a sexta · <b class="dverm">vermelha</b> = sábado, domingo ou feriado (escala vermelha). A mesma cor vai para a planilha baixada.</div>
     <div id="resumo" class="peq" style="margin-bottom:10px"></div>
     <div id="tabelas"></div>
+  </section>
+
+  <section class="card" id="cardDecendio">
+    <h2>10. Decêndio (P3) <span class="peq">— ISEO prevista, executada, efetivo e média, até o dia 10, 20 e fim do mês</span></h2>
+    <div class="barra">
+      <label>Mês: <input type="month" id="dcMes"></label>
+    </div>
+    <div id="dcConteudo"></div>
   </section>
 
   <section class="card" id="cardControle">

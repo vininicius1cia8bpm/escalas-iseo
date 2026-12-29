@@ -827,7 +827,7 @@ export function calcularCotas(escalas, cotas, taxas = TAXAS_PADRAO, mes = '') {
       const q = {}; for (const h of [6, 8, 12]) q[h] = Math.max(0, Number((l.sub || {})[h]) || 0);
       const temSubL = [6, 8, 12].some(h => q[h] > 0), inf = Number(l.vrte) || 0;
       const sv = [6, 8, 12].reduce((t, h) => t + q[h] * (Number(taxas[h]) || 0), 0);
-      return { vrte: inf, subQ: q, temSub: temSubL, subVrte: sv, total: inf || sv, auto: !inf && sv > 0, dif: temSubL && inf ? inf - sv : 0 };
+      return { vrte: inf, subQ: q, temSub: temSubL, subVrte: sv, total: inf || sv, auto: !inf && sv > 0, dif: temSubL && inf ? inf - sv : 0, data: String(l.data || '') };
     });
     const subQ = {}; for (const h of [6, 8, 12]) subQ[h] = lotes.reduce((t, l) => t + l.subQ[h], 0);
     const temSub = lotes.some(l => l.temSub);
@@ -858,6 +858,53 @@ export function calcularCotas(escalas, cotas, taxas = TAXAS_PADRAO, mes = '') {
     mes, mePorEscala, linhas, semCota, semVrte, totalVrte: soma('vrte'),
     total: { executada: soma('executada'), recebida: soma('recebida'), saldo: soma('saldo'), vrte: soma('vrte'), vrteExec: soma('vrteExec'), vrteSaldo: soma('vrteSaldo') },
   };
+}
+
+// ===== Decêndio (P3) =====
+// Para cada data de corte (dia 10, dia 20, último dia do mês) calcula, ACUMULADO desde o dia 1:
+//  previsto  = VRTE das remessas recebidas até a data (remessa sem data conta desde o início e vira aviso)
+//  executada = VRTE dos militares escalados (data da escala) até a data
+//  efetivo   = militares diferentes que tiraram ISEO até a data (o programa sugere; quem usa pode corrigir)
+export function datasDecendio(mes) {
+  const [y, m] = String(mes).split('-').map(Number);
+  const ult = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return [10, 20, ult].map(d => `${mes}-${String(d).padStart(2, '0')}`);
+}
+export function decendio(escalas, cotasDoMes, taxas, mes, ate) {
+  const T = h => Number(taxas[h]) || 0;
+  const calc = calcularCotas(escalas, cotasDoMes, taxas, mes);
+  let previsto = 0, previstoMes = 0, aReceber = 0, semDataN = 0, semDataVrte = 0;
+  const remessas = [];
+  for (const c of calc.linhas) {
+    const lotes = c.lotes.length ? c.lotes : (c.vrte ? [{ total: c.vrte, data: '' }] : []);
+    lotes.forEach((l, i) => {
+      const v = Number(l.total) || 0; if (!v) return;
+      const data = l.data || '';
+      previstoMes += v;
+      const dentro = !data || data <= ate;
+      if (dentro) previsto += v; else aReceber += v;
+      if (!data) { semDataN++; semDataVrte += v; }
+      remessas.push({ cotaId: c.id, cota: c.nome, i, data, vrte: v });
+    });
+  }
+  const mil = new Map(), exCota = {};
+  let n = 0, vrte = 0, semHorasN = 0, semDataEscN = 0;
+  const porHoras = {};
+  for (const e of escalas || []) {
+    const doMes = mesDaEscala(e) === mes;
+    for (const x of e.entradas || []) {
+      const d = String(x.data || '');
+      if (!d) { if (doMes) semDataEscN++; continue; }
+      if (!d.startsWith(mes) || d > ate) continue;
+      const v = T(e.horas);
+      n++; vrte += v; if (!v) semHorasN++;
+      const h = +e.horas || 0; porHoras[h] = (porHoras[h] || 0) + 1;
+      const k = e.cotaId || '_sem';
+      const o = exCota[k] || (exCota[k] = { n: 0, vrte: 0 }); o.n++; o.vrte += v;
+      mil.set(String(x.rg || '').replace(/\D/g, '') || norm(x.nome), 1);
+    }
+  }
+  return { mes, ate, previsto, previstoMes, aReceber, semDataN, semDataVrte, remessas, exCota, executada: { n, vrte, porHoras }, efetivo: mil.size, semHorasN, semDataEscN };
 }
 
 // "Conferir soma" de uma cota: mostra escala por escala o que entrou na conta do mês e aponta o que pode explicar
@@ -897,7 +944,7 @@ export function auditarCota(escalas, cotas, taxas = TAXAS_PADRAO, cotaId, mes = 
   const lotes = lotesDoMes(d).map((l, i) => {
     const q = {}; for (const h of [6, 8, 12]) q[h] = Math.max(0, Number((l.sub || {})[h]) || 0);
     const sv = [6, 8, 12].reduce((t, h) => t + q[h] * T(h), 0), inf = Number(l.vrte) || 0;
-    return { i: i + 1, vrte: inf, sub: q, subVrte: sv, total: inf || sv, de: l.de || '', dif: sv && inf ? inf - sv : 0 };
+    return { i: i + 1, vrte: inf, sub: q, subVrte: sv, total: inf || sv, de: l.de || '', data: String(l.data || ''), dif: sv && inf ? inf - sv : 0 };
   });
   const recebido = lotes.reduce((t, l) => t + l.total, 0);
   lotes.forEach(l => { if (l.dif > 0) alertas.push({ nivel: 'atencao', texto: `Remessa ${l.i}: VRTE ${l.vrte}, mas a subdivisão por carga horária soma só ${l.subVrte} (faltam ${l.dif} VRTE a subdividir).` }); else if (l.dif < 0) alertas.push({ nivel: 'atencao', texto: `Remessa ${l.i}: a subdivisão soma ${l.subVrte}, ${-l.dif} a mais que o VRTE ${l.vrte}.` }); });
