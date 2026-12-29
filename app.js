@@ -2537,7 +2537,7 @@ function pintarLembreteDecendio() {
   if (link) { let b = link.querySelector('.bdg'); if (l && !b) { b = document.createElement('span'); b.className = 'bdg pisca'; b.textContent = '!'; link.appendChild(b); } else if (!l && b) b.remove(); link.classList.toggle('pisca-item', !!l); }
   const topo = $('#dcAlertaTopo');
   if (topo) {
-    if (l && state.admin) { topo.style.display = 'block'; topo.innerHTML = `<b>ENVIAR O ${DEC_FORM[l.i]} DE ${MESES_FORM[+l.mes.slice(5, 7) - 1]}/${l.mes.slice(0, 4)} À P3</b><span>Clique para abrir o formulário já preenchido.</span>`; topo.dataset.dcir = l.mes; }
+    if (l) { topo.style.display = 'block'; topo.innerHTML = `<b>ENVIAR O ${DEC_FORM[l.i]} DE ${MESES_FORM[+l.mes.slice(5, 7) - 1]}/${l.mes.slice(0, 4)} À P3</b><span>Clique para abrir o formulário já preenchido.</span>`; topo.dataset.dcir = l.mes; }
     else { topo.style.display = 'none'; topo.innerHTML = ''; }
   }
   if (!box) return;
@@ -2633,7 +2633,7 @@ function ligarMinimizar() {
     aplicar(card, b);
   }
   // ===== menu lateral: uma seção por vez, ou "Expandir todos" =====
-  const SECS = [['cardProg', 'Programação semanal', 0, '📅', '#3b82f6'], ['cardEscalas', 'Escalas adicionadas', 0, '📋', '#8b5cf6'], ['cardCotas', 'Cotas de ISEO', 0, '📊', '#10b981'], ['cardRelatorio', 'Relatório (CI P4)', 0, '📄', '#f59e0b'], ['cardDecendio', 'Decêndio (P3)', 1, '🗓️', '#0ea5e9'], ['cardControle', 'Conferência (E-DOCS)', 0, '✅', '#14b8a6'], ['cardHorarios', 'Conferência de horários', 1, '⏱️', '#ef6c4a'], ['cardUsuarios', 'Usuários e acessos', 1, '👥', '#6366f1'], ['cardAuditoria', 'Auditoria', 1, '🔍', '#64748b'], ['cardDispensas', 'Controle de Dispensas', 2, '🔒', '#cbd5e1']];
+  const SECS = [['cardProg', 'Programação semanal', 0, '📅', '#3b82f6'], ['cardEscalas', 'Escalas adicionadas', 0, '📋', '#8b5cf6'], ['cardCotas', 'Cotas de ISEO', 0, '📊', '#10b981'], ['cardRelatorio', 'Relatório (CI P4)', 0, '📄', '#f59e0b'], ['cardDecendio', 'Decêndio (P3)', 0, '🗓️', '#0ea5e9'], ['cardControle', 'Conferência (E-DOCS)', 0, '✅', '#14b8a6'], ['cardHorarios', 'Conferência de horários', 1, '⏱️', '#ef6c4a'], ['cardUsuarios', 'Usuários e acessos', 1, '👥', '#6366f1'], ['cardAuditoria', 'Auditoria', 1, '🔍', '#64748b'], ['cardDispensas', 'Controle de Dispensas', 2, '🔒', '#cbd5e1']];
   let secao = 'cardProg';
   try { secao = localStorage.getItem('iseo:secao') || 'cardProg'; } catch (e) {}
   if (secao !== 'todos' && !SECS.some(s => s[0] === secao)) secao = 'cardProg';
