@@ -164,7 +164,18 @@
   .dc-cfg-g label { display:flex; flex-direction:column; gap:2px; font-size:11.5px; font-weight:600; color:#44546f; }
   .dc-cfg-g input, .dc-cfg-g select { font-size:13px; padding:5px 7px; }
   .dc-lemb { margin:8px 0; padding:8px 12px; border-radius:8px; background:#fff4d6; border:1px solid #f0c75e; color:#6b4a00; font-size:13px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  body:not(.admin) .so-admin { display:none !important; }
+  @keyframes piscar { 0%,100% { opacity:1; } 50% { opacity:.25; } }
+  @keyframes piscarFundo { 0%,100% { background:#d93025; } 50% { background:#ff8a80; } }
+  .pisca { animation:piscar 1s ease-in-out infinite; }
+  .pisca-faixa { animation:piscar 1.1s ease-in-out infinite; font-weight:600; }
+  @keyframes piscarMenu { 0%,100% { background:#d93025; } 50% { background:#ff8a80; } }
+  #menu a.pisca-item, #menu a.pisca-item.ativo, #menu a.pisca-item.on, #menu a.pisca-item.active { animation:piscarMenu 1s ease-in-out infinite !important; box-shadow:0 0 0 2px #d93025 !important; }
+  #menu a.pisca-item .rot { color:#fff !important; font-weight:700; }
+  #menu a.pisca-item .bdg { background:#fff; color:#d93025; animation:none; }
+  #dcAlertaTopo { display:none; cursor:pointer; margin:0 0 12px; padding:12px 16px; border-radius:10px; background:#d93025; color:#fff; font-size:14px; animation:piscarFundo 1.1s ease-in-out infinite; box-shadow:0 2px 8px rgba(217,48,37,.35); }
+  #dcAlertaTopo span { display:block; font-size:12px; opacity:.95; margin-top:2px; }
+  body:not(.admin) #dcAlertaTopo { display:none !important; }
+  .dc-btn-main { font-size:12.5px; padding:6px 12px; }
   table.dec { border-collapse:collapse; width:100%; font-size:13px; margin-top:8px; }
   table.dec th, table.dec td { border:1px solid var(--borda); padding:7px 9px; text-align:center; vertical-align:top; }
   table.dec thead th { background:var(--azul); color:#fff; }
@@ -346,6 +357,7 @@
 </header>
 
 <main id="principal">
+  <div id="dcAlertaTopo" role="button" tabindex="0"></div>
   <div class="card" id="bloqueio" style="display:none">
     <div id="loginBox">
       <h2>Entrar</h2>
@@ -500,7 +512,7 @@
         <label>Subunidade <select id="dcSub"><option>1ª CIA</option><option>2ª CIA</option><option>3ª CIA</option><option>CIA DE FORÇA TÁTICA</option><option>SEÇÃO DE INTELIGÊNCIA</option><option>SPAJM</option><option>SUPERVISÃO</option></select></label>
         <label>“Média de ISEO/ME” enviada como <select id="dcMedia"><option value="escalas">escalas por militar</option><option value="vrte">VRTE por militar</option></select></label>
       </div>
-      <div class="peq">O botão <b>📨 Abrir formulário</b> só abre o formulário da P3 já preenchido. <b>Nada é enviado sozinho</b>: você confere e clica em Enviar. O botão <b>📤 Enviar à P3</b> (só administrador) envia direto, depois de você confirmar. “Eventos diversos” fica em branco.</div>
+      <div class="peq">O botão <b>📨 Abrir formulário preenchido</b> só abre o formulário da P3 já preenchido. <b>Nada é enviado sozinho</b>: você confere e clica em Enviar. Depois de enviar no Google, clique em <b>✓ Já enviei</b> para o aviso piscante parar. “Eventos diversos” fica em branco.</div>
     </details>
     <div id="dcConteudo"></div>
   </section>

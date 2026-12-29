@@ -2473,48 +2473,43 @@ function urlFormDecendio(mes, p, i) {
 }
 const decEnvChave = (mes, i) => `iseo:dec:env:${mes}:${i}`;
 const decEnviadoEm = (mes, i) => { try { return localStorage.getItem(decEnvChave(mes, i)) || ''; } catch (e) { return ''; } };
-// Envio direto (só administrador por enquanto). O Google não responde ao programa: a confirmação é a cópia que chega no e-mail informado.
-async function enviarDecendioP3(i) {
-  if (!state.admin) return;
-  const d = dadosDecendio(), p = d.per[i], c = dcCfg();
-  if (!c.email || !c.resp) { $('#dcFormCfg').open = true; toast('Preencha primeiro o seu e-mail e o responsável (em “Dados do formulário da P3”).', 6000); $('#dcEmail').focus(); return; }
-  if (!efetivoDec(d.mes, p)) { toast('Digite o efetivo voluntário antes de enviar.', 5000); return; }
-  const v = valoresFormDecendio(d.mes, p, i);
-  const ja = decEnviadoEm(d.mes, i);
-  const lin = (r, x) => `<tr><td style="text-align:left;padding:2px 10px 2px 0;color:#5a6b8c">${r}</td><td style="text-align:left"><b>${esc(String(x))}</b></td></tr>`;
-  const msg = (ja ? `<div class="erro" style="margin-bottom:8px">⚠ Este decêndio já foi enviado em ${esc(new Date(ja).toLocaleString('pt-BR'))}. Enviar de novo cria uma <b>resposta repetida</b> na P3.</div>` : '') +
-    `<b>Enviar à P3 agora?</b><table style="margin:8px 0;font-size:13px">` +
-    lin('E-mail', v.email) + lin('Responsável', v.resp) + lin('Referência', `${v.mes}/${v.ano} · ${v.dec}`) + lin('Subunidade', v.sub) +
-    lin('ISEO prevista', v.previsto + ' VRTE') + lin('ISEO executada', v.executada + ' VRTE') + lin('Efetivo voluntário', v.efetivo) + lin('Média de ISEO/ME', v.media + (c.media === 'vrte' ? ' VRTE por militar' : ' escalas por militar')) + lin('Eventos diversos', '(em branco)') +
-    `</table><div class="peq">O programa não recebe resposta do Google. Para confirmar, procure a <b>cópia no e-mail ${esc(v.email)}</b>. Depois de enviado, não dá para desfazer por aqui.</div>`;
-  if (!(await confirmar(msg, ja ? 'Enviar de novo' : 'Enviar à P3'))) return;
-  const q = new URLSearchParams();
-  q.set('emailAddress', v.email);
-  for (const k of Object.keys(DC_CAMPOS)) if (v[k] !== '' && v[k] != null) q.set('entry.' + DC_CAMPOS[k], String(v[k]));
-  q.set('pageHistory', '0');
-  try {
-    await fetch(DC_FORM.replace('/viewform', '/formResponse'), { method: 'POST', mode: 'no-cors', body: q });
-  } catch (er) { toast('Não consegui enviar (sem conexão ou bloqueado). Use “Abrir formulário”.', 8000); return; }
-  try { localStorage.setItem(decEnvChave(d.mes, i), new Date().toISOString()); } catch (er) {}
-  auditar('Enviou o decêndio à P3', `${d.mes} · ${DEC_FORM[i]} · previsto ${v.previsto}, executada ${v.executada}, efetivo ${v.efetivo}`);
-  toast(`Enviado. Confira a cópia no e-mail ${v.email}.`, 9000);
-  renderDecendio();
+// Marca de "já enviei" (o programa não sabe se você enviou no Google; é você quem marca)
+function decMarcarEnviado(mes, i, marcar) {
+  try { if (marcar) localStorage.setItem(decEnvChave(mes, i), new Date().toISOString()); else localStorage.removeItem(decEnvChave(mes, i)); } catch (er) {}
+  auditar(marcar ? 'Marcou o decêndio como enviado à P3' : 'Desmarcou o envio do decêndio à P3', `${mes} · ${DEC_FORM[i]}`);
 }
-// lembrete: dias 11–15 (1º decêndio), 21–25 (2º) e 1–5 (3º, do mês anterior)
+// lembrete: começa no dia 11 (1º decêndio), 21 (2º) e 1º (3º, do mês anterior). Se esse dia cair em sábado, domingo ou feriado,
+// o aviso começa no próximo dia útil. Dura 5 dias a partir do início.
 function lembreteDecendio() {
-  const h = new Date(), d = h.getDate(), y = h.getFullYear(), m = h.getMonth() + 1, pad = n => String(n).padStart(2, '0');
-  if (d >= 11 && d <= 15) return { mes: `${y}-${pad(m)}`, i: 0 };
-  if (d >= 21 && d <= 25) return { mes: `${y}-${pad(m)}`, i: 1 };
-  if (d <= 5) { const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y; return { mes: `${py}-${pad(pm)}`, i: 2 }; }
+  const h = new Date(), pad = n => String(n).padStart(2, '0');
+  const iso = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  const hoje = iso(h), y = h.getFullYear(), m = h.getMonth() + 1;
+  const mapa = L.mapaFeriados([y - 1, y, y + 1], state.feriados || {});
+  const util = dt => !L.infoDia(iso(dt), mapa).vermelha;
+  const cands = [
+    { base: new Date(y, m - 1, 11), mes: `${y}-${pad(m)}`, i: 0 },
+    { base: new Date(y, m - 1, 21), mes: `${y}-${pad(m)}`, i: 1 },
+    { base: new Date(y, m - 1, 1), mes: m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`, i: 2 },
+  ];
+  for (const c of cands) {
+    let ini = new Date(c.base); while (!util(ini)) ini.setDate(ini.getDate() + 1);
+    const fim = new Date(ini); fim.setDate(fim.getDate() + 4);
+    if (hoje >= iso(ini) && hoje <= iso(fim) && !decEnviadoEm(c.mes, c.i)) return { mes: c.mes, i: c.i };
+  }
   return null;
 }
 function pintarLembreteDecendio() {
   const box = $('#dcLembrete'), l = lembreteDecendio();
   const link = document.querySelector('#menu a[data-sec="cardDecendio"]');
-  if (link) { let b = link.querySelector('.bdg'); if (l && !b) { b = document.createElement('span'); b.className = 'bdg'; b.textContent = '!'; link.appendChild(b); } else if (!l && b) b.remove(); }
+  if (link) { let b = link.querySelector('.bdg'); if (l && !b) { b = document.createElement('span'); b.className = 'bdg pisca'; b.textContent = '!'; link.appendChild(b); } else if (!l && b) b.remove(); link.classList.toggle('pisca-item', !!l); }
+  const topo = $('#dcAlertaTopo');
+  if (topo) {
+    if (l && state.admin) { topo.style.display = 'block'; topo.innerHTML = `<b>ENVIAR O ${DEC_FORM[l.i]} DE ${MESES_FORM[+l.mes.slice(5, 7) - 1]}/${l.mes.slice(0, 4)} À P3</b><span>Clique para abrir o formulário já preenchido.</span>`; topo.dataset.dcir = l.mes; }
+    else { topo.style.display = 'none'; topo.innerHTML = ''; }
+  }
   if (!box) return;
   if (!l) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="dc-lemb">📨 <span>Está na época de enviar o <b>${DEC_FORM[l.i]}</b> de <b>${MESES_FORM[+l.mes.slice(5, 7) - 1]}/${l.mes.slice(0, 4)}</b> à P3.</span>${$('#dcMes').value === l.mes ? '' : `<button class="mini" data-dcir="${l.mes}">Ir para esse mês</button>`}</div>`;
+  box.innerHTML = `<div class="dc-lemb pisca-faixa">📨 <span><b>Falta enviar o ${DEC_FORM[l.i]}</b> de <b>${MESES_FORM[+l.mes.slice(5, 7) - 1]}/${l.mes.slice(0, 4)}</b> à P3.</span>${$('#dcMes').value === l.mes ? '' : `<button class="mini" data-dcir="${l.mes}">Ir para esse mês</button>`}</div>`;
 }
 
 function renderDecendio() {
@@ -2529,7 +2524,7 @@ function renderDecendio() {
     linha('ISEO EXECUTADA <span class="peq">(VRTE)</span>', p => `<b>${p.r.executada.vrte}</b><div class="peq">${p.r.executada.n} escalas${Object.keys(p.r.executada.porHoras).length ? ' · ' + Object.keys(p.r.executada.porHoras).sort((x, y) => x - y).map(h => (+h ? h + ' h' : 'sem hora') + ': ' + p.r.executada.porHoras[h]).join(' · ') : ''}</div>`, 'Soma do VRTE dos militares escalados do dia 1 até a data.') +
     linha('EFETIVO VOLUNTÁRIO PARA ISEO', p => { const k = p.ate.slice(8), proprio = decEfetivoSalvo(mes, k), ult = decUltimo(); return `<input type="number" min="0" class="entra dc-ef" style="width:80px;text-align:center" data-k="${k}" value="${proprio || ''}" placeholder="${ult || 'digite'}"><div class="peq">${proprio ? 'digitado por você' : ult ? `usando o último valor digitado (${ult})` : '<span class="erro">digite o efetivo</span>'}</div>`; }, 'Digite quantos militares estão autorizados a tirar ISEO. O programa lembra o último número digitado e usa nos períodos seguintes, até você mudar.') +
     linha('MÉDIA DE ISEO/ME', p => { const ef = efOf(p); return ef ? `<b>${fmtVirg(p.r.executada.vrte / ef)}</b> <span class="peq">VRTE por militar</span><div class="peq">${fmtVirg(p.r.executada.n / ef)} escalas por militar</div>` : '<span class="peq">informe o efetivo</span>'; }, 'Executada ÷ efetivo. Mostro o resultado em VRTE (fórmula da P3) e em quantidade de escalas.') +
-    `<tr class="dc-cp"><th></th>${per.map((p, i) => `<td><button class="mini" data-dccopiar="${i}">📋 Copiar texto</button> <button class="mini prim" data-dcform="${i}" title="Abre o formulário da P3 já preenchido. Nada é enviado sozinho.">📨 Abrir formulário</button> <button class="mini so-admin" data-dcenviar="${i}" title="Envia direto à P3, depois de você confirmar (só administrador por enquanto)">📤 Enviar à P3</button>${decEnviadoEm(mes, i) ? `<div class="peq" style="color:#2e7d32;margin-top:3px">✓ enviado em ${esc(new Date(decEnviadoEm(mes, i)).toLocaleString('pt-BR'))}</div>` : ''}</td>`).join('')}</tr></tbody></table>`;
+    `<tr class="dc-cp"><th></th>${per.map((p, i) => { const env = decEnviadoEm(mes, i); return `<td><button class="mini prim dc-btn-main" data-dcform="${i}" title="Abre o formulário da P3 já preenchido. Nada é enviado sozinho: você confere e clica em Enviar.">📨 Abrir formulário preenchido</button><div style="margin-top:5px">${env ? `<div class="peq" style="color:#2e7d32">✓ marcado como enviado em ${esc(new Date(env).toLocaleString('pt-BR'))}</div><button class="mini" data-dcdesm="${i}">desfazer</button>` : `<button class="mini" data-dcjaenv="${i}" title="Use depois de enviar o formulário no Google. Faz o aviso piscante parar.">✓ Já enviei</button>`}</div></td>`; }).join('')}</tr></tbody></table>`;
   // remessas de VRTE: o que já tinha chegado em cada data
   const rem = per[0].r.remessas;
   const tabRem = rem.length ? `<table class="dec"><thead><tr><th>Remessa de VRTE</th><th>Recebida em</th><th>VRTE</th>${per.map(p => `<th>Até ${L.fmtDataBR(p.ate).slice(0, 5)}</th>`).join('')}</tr></thead><tbody>` +
@@ -2558,10 +2553,11 @@ function ligarDecendio() {
   const c0 = dcCfg(); $('#dcEmail').value = c0.email; $('#dcResp').value = c0.resp; $('#dcSub').value = c0.sub; $('#dcMedia').value = c0.media;
   const salvarCfg = () => { try { localStorage.setItem('iseo:dec:form', JSON.stringify({ email: $('#dcEmail').value.trim(), resp: $('#dcResp').value.trim(), sub: $('#dcSub').value, media: $('#dcMedia').value })); } catch (er) {} };
   ['#dcEmail', '#dcResp', '#dcSub', '#dcMedia'].forEach(s => $(s).addEventListener('change', salvarCfg));
+  $('#dcAlertaTopo').addEventListener('click', () => { const m = $('#dcAlertaTopo').dataset.dcir; if (m) $('#dcMes').value = m; const l = document.querySelector('#menu a[data-sec="cardDecendio"]'); if (l) l.click(); renderDecendio(); });
   $('#dcLembrete').addEventListener('click', e => { const b = e.target.closest('[data-dcir]'); if (b) { $('#dcMes').value = b.dataset.dcir; renderDecendio(); } });
   $('#dcConteudo').addEventListener('click', async e => {
-    const en = e.target.closest('[data-dcenviar]');
-    if (en) { await enviarDecendioP3(+en.dataset.dcenviar); return; }
+    const je = e.target.closest('[data-dcjaenv]'), ds = e.target.closest('[data-dcdesm]');
+    if (je || ds) { decMarcarEnviado($('#dcMes').value, +(je || ds).dataset[je ? 'dcjaenv' : 'dcdesm'], !!je); renderDecendio(); return; }
     const f = e.target.closest('[data-dcform]');
     if (f) {
       const d = dadosDecendio(), i = +f.dataset.dcform, p = d.per[i], c = dcCfg();
