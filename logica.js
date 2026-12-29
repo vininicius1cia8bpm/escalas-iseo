@@ -904,7 +904,7 @@ export function decendio(escalas, cotasDoMes, taxas, mes, ate) {
       mil.set(String(x.rg || '').replace(/\D/g, '') || norm(x.nome), 1);
     }
   }
-  return { mes, ate, previsto, previstoMes, aReceber, semDataN, semDataVrte, remessas, exCota, executada: { n, vrte, porHoras }, efetivo: mil.size, semHorasN, semDataEscN };
+  return { mes, ate, previsto, previstoMes, aReceber, semDataN, semDataVrte, remessas, exCota, executada: { n, vrte, porHoras }, efetivo: mil.size, milChaves: [...mil.keys()], semHorasN, semDataEscN };
 }
 
 // "Conferir soma" de uma cota: mostra escala por escala o que entrou na conta do mês e aponta o que pode explicar
