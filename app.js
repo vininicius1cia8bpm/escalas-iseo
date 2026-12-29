@@ -92,6 +92,8 @@ async function criarNuvem(cfg) {
     async saveFeriados(f) { await F.setDoc(cfgDoc('feriados'), { ajustes: limpo(f) }); },
     async getProg() { const s = await F.getDoc(cfgDoc('prog')); return s.exists() ? s.data().v || {} : {}; },
     async saveProg(p) { await F.setDoc(cfgDoc('prog'), { v: limpo(p) }); },
+    async getDec() { const s = await F.getDoc(cfgDoc('decendio')); return s.exists() ? s.data().lista || [] : null; },
+    async saveDec(l) { await F.setDoc(cfgDoc('decendio'), { lista: limpo(l) }); },
     async listHor() { const s = await F.getDocs(F.query(F.collection(db, 'config'), F.where(F.documentId(), '>=', 'hor_'), F.where(F.documentId(), '<', 'hor`'))); return s.docs.map(d => d.data()); },
     async saveHor(h) { await F.setDoc(cfgDoc('hor_' + h.id), limpo(h)); },
     async deleteHor(id) { await F.deleteDoc(cfgDoc('hor_' + id)); },
@@ -130,6 +132,7 @@ async function carregarDados() {
   state.antig = a; state.cotas = c;
   state.taxas = { ...L.TAXAS_PADRAO, ...(t || {}) };
   state.feriados = fe || {}; state.prog = pr || {};
+  await decDaNuvem();
   if (L.migrarCotas(state.cotas, state.escalas, new Date().toISOString().slice(0, 7))) await store.saveCotas(state.cotas);
   for (const e of state.escalas) if (L.corrigirEscala(e) | L.completarEscala(e)) await store.saveEscala(e);
   await identificarCotas();
@@ -2433,9 +2436,38 @@ function ligarAuditoria() {
 const fmtVirg = (n, d = 1) => (Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—');
 const decChave = (mes, k) => `iseo:dec:${mes}:${k}`;
 function decEfetivoSalvo(mes, k) { try { const v = localStorage.getItem(decChave(mes, k)); return v ? Number(v) : 0; } catch (e) { return 0; } }
-// efetivo voluntário: digitado à mão (nem todos da tabela tiram ISEO). Guarda por período e lembra o último número digitado.
-const decUltimo = () => { try { return Number(localStorage.getItem('iseo:dec:ultimo')) || 0; } catch (e) { return 0; } };
-const efetivoDec = (mes, p) => decEfetivoSalvo(mes, p.ate.slice(8)) || decUltimo();
+// Efetivo voluntário: digitado à mão (nem todos da tabela tiram ISEO). Cada número digitado vale daquele período em diante
+// (meses seguintes inclusive) até você digitar outro. Meses anteriores ao lançamento não mudam.
+const DEC_EF_RE = /^iseo:dec:(\d{4}-\d{2}):(\d\d)$/;
+function decEfetivoSerie(mes, k) {
+  const alvo = `${mes}-${k}`; let melhor = null;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const ch = localStorage.key(i), m = ch && DEC_EF_RE.exec(ch); if (!m) continue;
+      const pos = `${m[1]}-${m[2]}`, v = Number(localStorage.getItem(ch)) || 0;
+      if (v && pos <= alvo && (!melhor || pos > melhor.pos)) melhor = { pos, mes: m[1], k: m[2], v };
+    }
+  } catch (e) {}
+  return melhor;
+}
+const efetivoDec = (mes, p) => { const s = decEfetivoSerie(mes, p.ate.slice(8)); return s ? s.v : 0; };
+// Guarda também na nuvem (documento config/decendio), para não se perder ao trocar de navegador/computador.
+const decChavesLocais = () => { const r = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('iseo:dec:') && k !== 'iseo:dec:ultimo') r.push(k); } } catch (e) {} return r; };
+let decAvisouNuvem = false;
+async function decParaNuvem() {
+  if (!store.saveDec) return;
+  try { await store.saveDec(decChavesLocais().map(k => ({ k, v: localStorage.getItem(k) }))); }
+  catch (e) { if (!decAvisouNuvem) { decAvisouNuvem = true; toast('Não consegui guardar o efetivo e o formulário na nuvem; ficaram só neste navegador.', 8000); } }
+}
+async function decDaNuvem() {
+  if (!store.getDec) return;
+  try {
+    const l = await store.getDec();
+    if (l === null) { await decParaNuvem(); return; }   // primeira vez: sobe o que já existe neste navegador
+    decChavesLocais().forEach(k => localStorage.removeItem(k));
+    l.forEach(x => { if (x && x.k && String(x.k).startsWith('iseo:dec:')) localStorage.setItem(x.k, String(x.v)); });
+  } catch (e) {}
+}
 function dadosDecendio() {
   const mes = ($('#dcMes') && $('#dcMes').value) || mesCotas();
   const cs = cotasMes(mes);
@@ -2476,6 +2508,7 @@ const decEnviadoEm = (mes, i) => { try { return localStorage.getItem(decEnvChave
 // Marca de "já enviei" (o programa não sabe se você enviou no Google; é você quem marca)
 function decMarcarEnviado(mes, i, marcar) {
   try { if (marcar) localStorage.setItem(decEnvChave(mes, i), new Date().toISOString()); else localStorage.removeItem(decEnvChave(mes, i)); } catch (er) {}
+  decParaNuvem();
   auditar(marcar ? 'Marcou o decêndio como enviado à P3' : 'Desmarcou o envio do decêndio à P3', `${mes} · ${DEC_FORM[i]}`);
 }
 // lembrete: começa no dia 11 (1º decêndio), 21 (2º) e 1º (3º, do mês anterior). Se esse dia cair em sábado, domingo ou feriado,
@@ -2522,7 +2555,7 @@ function renderDecendio() {
   const tab = `<table class="dec"><thead><tr><th></th>${cab}</tr></thead><tbody>` +
     linha('ISEO PREVISTA <span class="peq">(VRTE do mês)</span>', p => `<b>${p.r.previstoMes}</b>${p.r.aReceber ? `<div class="peq">já recebido até a data: ${p.r.previsto}<br>chega depois: ${p.r.aReceber}</div>` : ''}`, 'Total de VRTE da cota no mês. Embaixo: quanto já tinha chegado até a data e quanto chega depois.') +
     linha('ISEO EXECUTADA <span class="peq">(VRTE)</span>', p => `<b>${p.r.executada.vrte}</b><div class="peq">${p.r.executada.n} escalas${Object.keys(p.r.executada.porHoras).length ? ' · ' + Object.keys(p.r.executada.porHoras).sort((x, y) => x - y).map(h => (+h ? h + ' h' : 'sem hora') + ': ' + p.r.executada.porHoras[h]).join(' · ') : ''}</div>`, 'Soma do VRTE dos militares escalados do dia 1 até a data.') +
-    linha('EFETIVO VOLUNTÁRIO PARA ISEO', p => { const k = p.ate.slice(8), proprio = decEfetivoSalvo(mes, k), ult = decUltimo(); return `<input type="number" min="0" class="entra dc-ef" style="width:80px;text-align:center" data-k="${k}" value="${proprio || ''}" placeholder="${ult || 'digite'}"><div class="peq">${proprio ? 'digitado por você' : ult ? `usando o último valor digitado (${ult})` : '<span class="erro">digite o efetivo</span>'}</div>`; }, 'Digite quantos militares estão autorizados a tirar ISEO. O programa lembra o último número digitado e usa nos períodos seguintes, até você mudar.') +
+    linha('EFETIVO VOLUNTÁRIO PARA ISEO', p => { const k = p.ate.slice(8), proprio = decEfetivoSalvo(mes, k), s = decEfetivoSerie(mes, k), ant = s && !proprio ? s : null; return `<input type="number" min="0" class="entra dc-ef" style="width:80px;text-align:center" data-k="${k}" value="${proprio || ''}" placeholder="${ant ? ant.v : 'digite'}"><div class="peq">${proprio ? 'digitado por você (vale daqui para frente)' : ant ? `mantido do último lançamento (${ant.v})` : '<span class="erro">digite o efetivo</span>'}</div>`; }, 'Digite quantos militares estão autorizados a tirar ISEO. O número fica salvo e se repete nos períodos e meses seguintes, até você digitar outro.') +
     linha('MÉDIA DE ISEO/ME', p => { const ef = efOf(p); return ef ? `<b>${fmtVirg(p.r.executada.vrte / ef)}</b> <span class="peq">VRTE por militar</span><div class="peq">${fmtVirg(p.r.executada.n / ef)} escalas por militar</div>` : '<span class="peq">informe o efetivo</span>'; }, 'Executada ÷ efetivo. Mostro o resultado em VRTE (fórmula da P3) e em quantidade de escalas.') +
     `<tr class="dc-cp"><th></th>${per.map((p, i) => { const env = decEnviadoEm(mes, i); return `<td><button class="mini prim dc-btn-main" data-dcform="${i}" title="Abre o formulário da P3 já preenchido. Nada é enviado sozinho: você confere e clica em Enviar.">📨 Abrir formulário preenchido</button><div style="margin-top:5px">${env ? `<div class="peq" style="color:#2e7d32">✓ marcado como enviado em ${esc(new Date(env).toLocaleString('pt-BR'))}</div><button class="mini" data-dcdesm="${i}">desfazer</button>` : `<button class="mini" data-dcjaenv="${i}" title="Use depois de enviar o formulário no Google. Faz o aviso piscante parar.">✓ Já enviei</button>`}</div></td>`; }).join('')}</tr></tbody></table>`;
   // remessas de VRTE: o que já tinha chegado em cada data
@@ -2538,7 +2571,7 @@ function renderDecendio() {
   pintarLembreteDecendio();
   box.innerHTML = tab + (av.length ? `<div class="aviso" style="margin-top:10px">${av.map(t => '⚠ ' + t).join('<br>')}</div>` : '<div class="peq" style="margin-top:8px">✓ Sem pendências nos dados deste mês.</div>') +
     `<h3 style="margin:16px 0 6px;font-size:14px">Remessas de VRTE e o que já tinha chegado em cada data</h3>` + tabRem +
-    `<div class="peq" style="margin-top:8px">Os valores são <b>acumulados desde o dia 1</b>. “Previsto” é o total do mês (como a P3 pede); o quadro abaixo mostra o que já tinha chegado em cada data. Executada = VRTE dos militares escalados (data da escala) até o dia. O efetivo voluntário é o número que você digita (o programa lembra o último e usa nos períodos seguintes).</div>`;
+    `<div class="peq" style="margin-top:8px">Os valores são <b>acumulados desde o dia 1</b>. “Previsto” é o total do mês (como a P3 pede); o quadro abaixo mostra o que já tinha chegado em cada data. Executada = VRTE dos militares escalados (data da escala) até o dia. O efetivo voluntário é o número que você digita: ele fica salvo e se repete nos períodos e meses seguintes até você digitar outro.</div>`;
 }
 function ligarDecendio() {
   const mes = $('#dcMes'); if (!mes) return;
@@ -2546,12 +2579,13 @@ function ligarDecendio() {
   $('#dcConteudo').addEventListener('change', e => {
     if (!e.target.classList.contains('dc-ef')) return;
     const m = $('#dcMes').value, v = Math.max(0, Math.round(Number(e.target.value)) || 0);
-    try { if (v) { localStorage.setItem(decChave(m, e.target.dataset.k), String(v)); localStorage.setItem('iseo:dec:ultimo', String(v)); } else localStorage.removeItem(decChave(m, e.target.dataset.k)); } catch (er) {}
+    try { if (v) localStorage.setItem(decChave(m, e.target.dataset.k), String(v)); else localStorage.removeItem(decChave(m, e.target.dataset.k)); } catch (er) {}
+    decParaNuvem();
     renderDecendio();
   });
   // dados do formulário da P3
   const c0 = dcCfg(); $('#dcEmail').value = c0.email; $('#dcResp').value = c0.resp; $('#dcSub').value = c0.sub; $('#dcMedia').value = c0.media;
-  const salvarCfg = () => { try { localStorage.setItem('iseo:dec:form', JSON.stringify({ email: $('#dcEmail').value.trim(), resp: $('#dcResp').value.trim(), sub: $('#dcSub').value, media: $('#dcMedia').value })); } catch (er) {} };
+  const salvarCfg = () => { try { localStorage.setItem('iseo:dec:form', JSON.stringify({ email: $('#dcEmail').value.trim(), resp: $('#dcResp').value.trim(), sub: $('#dcSub').value, media: $('#dcMedia').value })); } catch (er) {} decParaNuvem(); };
   ['#dcEmail', '#dcResp', '#dcSub', '#dcMedia'].forEach(s => $(s).addEventListener('change', salvarCfg));
   $('#dcAlertaTopo').addEventListener('click', () => { const m = $('#dcAlertaTopo').dataset.dcir; if (m) $('#dcMes').value = m; const l = document.querySelector('#menu a[data-sec="cardDecendio"]'); if (l) l.click(); renderDecendio(); });
   $('#dcLembrete').addEventListener('click', e => { const b = e.target.closest('[data-dcir]'); if (b) { $('#dcMes').value = b.dataset.dcir; renderDecendio(); } });
