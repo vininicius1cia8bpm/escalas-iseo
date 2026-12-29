@@ -2433,6 +2433,12 @@ function ligarAuditoria() {
 const fmtVirg = (n, d = 1) => (Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—');
 const decChave = (mes, k) => `iseo:dec:${mes}:${k}`;
 function decEfetivoSalvo(mes, k) { try { const v = localStorage.getItem(decChave(mes, k)); return v ? Number(v) : 0; } catch (e) { return 0; } }
+// efetivo sugerido = militares da tabela de antiguidade (muda sozinho quando a tabela muda); sem tabela, os escalados no período
+function efetivoAntig() {
+  const l = (state.antig && state.antig.lista) || [];
+  return new Set(l.map(m => String(m.rg || '').replace(/\D/g, '') || L.norm(m.nome))).size;
+}
+const efetivoSug = p => efetivoAntig() || p.r.efetivo;
 function dadosDecendio() {
   const mes = ($('#dcMes') && $('#dcMes').value) || mesCotas();
   const cs = cotasMes(mes);
@@ -2440,7 +2446,7 @@ function dadosDecendio() {
 }
 function textoDecendio(mes, p) {
   const dia = L.fmtDataBR(p.ate);
-  const ef = decEfetivoSalvo(mes, p.ate.slice(8)) || p.r.efetivo;
+  const ef = decEfetivoSalvo(mes, p.ate.slice(8)) || efetivoSug(p);
   return `P3 — DECÊNDIO (acumulado de 01/${mes.slice(5, 7)}/${mes.slice(0, 4)} até ${dia})\n` +
     `ISEO PREVISTA: ${p.r.previstoMes} VRTE\n` +
     `ISEO EXECUTADA: ${p.r.executada.vrte} VRTE\n` +
@@ -2453,11 +2459,11 @@ function renderDecendio() {
   const { mes, per } = dadosDecendio();
   const cab = per.map((p, i) => `<th>Até ${L.fmtDataBR(p.ate).slice(0, 5)}${i < 2 ? '' : ' <span class="peq">(fim do mês)</span>'}</th>`).join('');
   const linha = (rot, f, dica = '') => `<tr><th title="${esc(dica)}">${rot}</th>${per.map(p => `<td>${f(p)}</td>`).join('')}</tr>`;
-  const efOf = p => decEfetivoSalvo(mes, p.ate.slice(8)) || p.r.efetivo;
+  const efOf = p => decEfetivoSalvo(mes, p.ate.slice(8)) || efetivoSug(p);
   const tab = `<table class="dec"><thead><tr><th></th>${cab}</tr></thead><tbody>` +
     linha('ISEO PREVISTA <span class="peq">(VRTE do mês)</span>', p => `<b>${p.r.previstoMes}</b>${p.r.aReceber ? `<div class="peq">já recebido até a data: ${p.r.previsto}<br>chega depois: ${p.r.aReceber}</div>` : ''}`, 'Total de VRTE da cota no mês. Embaixo: quanto já tinha chegado até a data e quanto chega depois.') +
     linha('ISEO EXECUTADA <span class="peq">(VRTE)</span>', p => `<b>${p.r.executada.vrte}</b><div class="peq">${p.r.executada.n} escalas${Object.keys(p.r.executada.porHoras).length ? ' · ' + Object.keys(p.r.executada.porHoras).sort((x, y) => x - y).map(h => (+h ? h + ' h' : 'sem hora') + ': ' + p.r.executada.porHoras[h]).join(' · ') : ''}</div>`, 'Soma do VRTE dos militares escalados do dia 1 até a data.') +
-    linha('EFETIVO VOLUNTÁRIO PARA ISEO', p => `<input type="number" min="0" class="entra dc-ef" style="width:70px;text-align:center" data-k="${p.ate.slice(8)}" value="${decEfetivoSalvo(mes, p.ate.slice(8)) || ''}" placeholder="${p.r.efetivo}"><div class="peq">sugerido: ${p.r.efetivo} militar(es) diferentes escalados</div>`, 'O programa sugere quantos militares diferentes foram escalados. Se o efetivo voluntário for outro número, digite aqui.') +
+    linha('EFETIVO VOLUNTÁRIO PARA ISEO', p => `<input type="number" min="0" class="entra dc-ef" style="width:70px;text-align:center" data-k="${p.ate.slice(8)}" value="${decEfetivoSalvo(mes, p.ate.slice(8)) || ''}" placeholder="${efetivoSug(p)}"><div class="peq">${efetivoAntig() ? `${efetivoAntig()} militares na tabela de antiguidade (muda sozinho com a tabela)` : `sem tabela de antiguidade: ${p.r.efetivo} militar(es) escalados no período`}</div>`, 'O programa usa a quantidade de militares da tabela de antiguidade. Se o efetivo voluntário for outro número, digite aqui.') +
     linha('MÉDIA DE ISEO/ME', p => { const ef = efOf(p); return `<b>${fmtVirg(ef ? p.r.executada.vrte / ef : NaN)}</b> <span class="peq">VRTE por militar</span><div class="peq">${fmtVirg(ef ? p.r.executada.n / ef : NaN)} escalas por militar</div>`; }, 'Executada ÷ efetivo. Mostro o resultado em VRTE (fórmula da P3) e em quantidade de escalas.') +
     `<tr class="dc-cp"><th></th>${per.map((p, i) => `<td><button class="mini" data-dccopiar="${i}">📋 Copiar texto</button></td>`).join('')}</tr></tbody></table>`;
   // remessas de VRTE: o que já tinha chegado em cada data
@@ -2472,7 +2478,7 @@ function renderDecendio() {
   const semCota = r0.exCota._sem; if (semCota) av.push(`${semCota.n} lançamento(s) estão em escalas <b>sem cota</b> (${semCota.vrte} VRTE): entram na executada, mas não debitam de nenhuma cota.`);
   box.innerHTML = tab + (av.length ? `<div class="aviso" style="margin-top:10px">${av.map(t => '⚠ ' + t).join('<br>')}</div>` : '<div class="peq" style="margin-top:8px">✓ Sem pendências nos dados deste mês.</div>') +
     `<h3 style="margin:16px 0 6px;font-size:14px">Remessas de VRTE e o que já tinha chegado em cada data</h3>` + tabRem +
-    `<div class="peq" style="margin-top:8px">Os valores são <b>acumulados desde o dia 1</b>. “Previsto” é o total do mês (como a P3 pede); o quadro abaixo mostra o que já tinha chegado em cada data. Executada = VRTE dos militares escalados (data da escala) até o dia. O efetivo sugerido conta os militares diferentes (pelo RG) escalados até o dia.</div>`;
+    `<div class="peq" style="margin-top:8px">Os valores são <b>acumulados desde o dia 1</b>. “Previsto” é o total do mês (como a P3 pede); o quadro abaixo mostra o que já tinha chegado em cada data. Executada = VRTE dos militares escalados (data da escala) até o dia. O efetivo sugerido é o total de militares da tabela de antiguidade; se você digitar outro número, vale o digitado.</div>`;
 }
 function ligarDecendio() {
   const mes = $('#dcMes'); if (!mes) return;
