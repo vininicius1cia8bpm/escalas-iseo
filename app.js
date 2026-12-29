@@ -2480,21 +2480,21 @@ function textoDecendio(mes, p) {
     `ISEO PREVISTA: ${p.r.previstoMes} VRTE\n` +
     `ISEO EXECUTADA: ${p.r.executada.vrte} VRTE\n` +
     `EFETIVO VOLUNTÁRIO PARA ISEO: ${ef || '(não informado)'}\n` +
-    `MÉDIA DE ISEO/ME: ${ef ? `${fmtVirg(p.r.executada.vrte / ef)} VRTE por militar (${fmtVirg(p.r.executada.n / ef)} escalas por militar)` : '(informe o efetivo)'}`;
+    `MÉDIA DE ISEO/ME: ${ef ? `${fmtVirg(p.r.executada.n / ef)} escalas por militar` : '(informe o efetivo)'}`;
 }
 // ----- formulário da P3 (Google Forms "DECÊNDIO ISEO"): abre já preenchido; quem envia é o usuário -----
 const DC_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSf2-rAqF0TYMkWNSLQnfmj8apOUDLW3taNSKaGtdJ2f3Rox3g/viewform';
 const DC_CAMPOS = { resp: '696117486', ano: '2039376402', mes: '1650234088', dec: '1195566079', sub: '834283749', previsto: '1072060820', executada: '1027962053', efetivo: '577510120', media: '276340319' };
 const MESES_FORM = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 const DEC_FORM = ['1º DECÊNDIO (1 a 10)', '2º DECÊNDIO (1 a 20)', '3º DECÊNDIO (1 a 31)'];
-const dcCfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem('iseo:dec:form') || '{}') || {}; } catch (e) {} return { email: c.email || '', resp: c.resp || '', sub: c.sub || '1ª CIA', media: c.media || 'escalas' }; };
+const dcCfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem('iseo:dec:form') || '{}') || {}; } catch (e) {} return { email: c.email || '', resp: c.resp || '', sub: c.sub || '1ª CIA', media: 'escalas' }; };
 // valores que vão no formulário da P3 (usados no link preenchido e no envio direto)
 function valoresFormDecendio(mes, p, i) {
   const c = dcCfg(), ef = efetivoDec(mes, p);
   return {
     email: c.email, resp: c.resp, ano: mes.slice(0, 4), mes: MESES_FORM[+mes.slice(5, 7) - 1], dec: DEC_FORM[i], sub: c.sub,
     previsto: p.r.previstoMes, executada: p.r.executada.vrte, efetivo: ef || '',
-    media: ef ? fmtVirg(c.media === 'vrte' ? p.r.executada.vrte / ef : p.r.executada.n / ef, 2) : '',
+    media: ef ? fmtVirg(p.r.executada.n / ef, 2) : '',
   };
 }
 function urlFormDecendio(mes, p, i) {
@@ -2556,7 +2556,7 @@ function renderDecendio() {
     linha('ISEO PREVISTA <span class="peq">(VRTE do mês)</span>', p => `<b>${p.r.previstoMes}</b>${p.r.aReceber ? `<div class="peq">já recebido até a data: ${p.r.previsto}<br>chega depois: ${p.r.aReceber}</div>` : ''}`, 'Total de VRTE da cota no mês. Embaixo: quanto já tinha chegado até a data e quanto chega depois.') +
     linha('ISEO EXECUTADA <span class="peq">(VRTE)</span>', p => `<b>${p.r.executada.vrte}</b><div class="peq">${p.r.executada.n} escalas${Object.keys(p.r.executada.porHoras).length ? ' · ' + Object.keys(p.r.executada.porHoras).sort((x, y) => x - y).map(h => (+h ? h + ' h' : 'sem hora') + ': ' + p.r.executada.porHoras[h]).join(' · ') : ''}</div>`, 'Soma do VRTE dos militares escalados do dia 1 até a data.') +
     linha('EFETIVO VOLUNTÁRIO PARA ISEO', p => { const k = p.ate.slice(8), proprio = decEfetivoSalvo(mes, k), s = decEfetivoSerie(mes, k), ant = s && !proprio ? s : null; return `<input type="number" min="0" class="entra dc-ef" style="width:80px;text-align:center" data-k="${k}" value="${proprio || ''}" placeholder="${ant ? ant.v : 'digite'}"><div class="peq">${proprio ? 'digitado por você (vale daqui para frente)' : ant ? `mantido do último lançamento (${ant.v})` : '<span class="erro">digite o efetivo</span>'}</div>`; }, 'Digite quantos militares estão autorizados a tirar ISEO. O número fica salvo e se repete nos períodos e meses seguintes, até você digitar outro.') +
-    linha('MÉDIA DE ISEO/ME', p => { const ef = efOf(p); return ef ? `<b>${fmtVirg(p.r.executada.vrte / ef)}</b> <span class="peq">VRTE por militar</span><div class="peq">${fmtVirg(p.r.executada.n / ef)} escalas por militar</div>` : '<span class="peq">informe o efetivo</span>'; }, 'Executada ÷ efetivo. Mostro o resultado em VRTE (fórmula da P3) e em quantidade de escalas.') +
+    linha('MÉDIA DE ISEO/ME', p => { const ef = efOf(p); return ef ? `<b>${fmtVirg(p.r.executada.n / ef, 2)}</b> <span class="peq">escalas por militar</span><div class="peq">${p.r.executada.n} escalas ÷ ${ef} militares</div>` : '<span class="peq">informe o efetivo</span>'; }, 'Quantidade de escalas executadas ÷ efetivo voluntário (qualquer carga horária: 6, 8 ou 12 h).') +
     `<tr class="dc-cp"><th></th>${per.map((p, i) => { const env = decEnviadoEm(mes, i); return `<td><button class="mini prim dc-btn-main" data-dcform="${i}" title="Abre o formulário da P3 já preenchido. Nada é enviado sozinho: você confere e clica em Enviar.">📨 Abrir formulário preenchido</button><div style="margin-top:5px">${env ? `<div class="peq" style="color:#2e7d32">✓ marcado como enviado em ${esc(new Date(env).toLocaleString('pt-BR'))}</div><button class="mini" data-dcdesm="${i}">desfazer</button>` : `<button class="mini" data-dcjaenv="${i}" title="Use depois de enviar o formulário no Google. Faz o aviso piscante parar.">✓ Já enviei</button>`}</div></td>`; }).join('')}</tr></tbody></table>`;
   // remessas de VRTE: o que já tinha chegado em cada data
   const rem = per[0].r.remessas;
@@ -2584,9 +2584,9 @@ function ligarDecendio() {
     renderDecendio();
   });
   // dados do formulário da P3
-  const c0 = dcCfg(); $('#dcEmail').value = c0.email; $('#dcResp').value = c0.resp; $('#dcSub').value = c0.sub; $('#dcMedia').value = c0.media;
-  const salvarCfg = () => { try { localStorage.setItem('iseo:dec:form', JSON.stringify({ email: $('#dcEmail').value.trim(), resp: $('#dcResp').value.trim(), sub: $('#dcSub').value, media: $('#dcMedia').value })); } catch (er) {} decParaNuvem(); };
-  ['#dcEmail', '#dcResp', '#dcSub', '#dcMedia'].forEach(s => $(s).addEventListener('change', salvarCfg));
+  const c0 = dcCfg(); $('#dcEmail').value = c0.email; $('#dcResp').value = c0.resp; $('#dcSub').value = c0.sub; $('#dcFormCfg').open = !(c0.email && c0.resp);
+  const salvarCfg = () => { try { localStorage.setItem('iseo:dec:form', JSON.stringify({ email: $('#dcEmail').value.trim(), resp: $('#dcResp').value.trim(), sub: $('#dcSub').value })); } catch (er) {} decParaNuvem(); };
+  ['#dcEmail', '#dcResp', '#dcSub'].forEach(s => $(s).addEventListener('change', salvarCfg));
   $('#dcAlertaTopo').addEventListener('click', () => { const m = $('#dcAlertaTopo').dataset.dcir; if (m) $('#dcMes').value = m; const l = document.querySelector('#menu a[data-sec="cardDecendio"]'); if (l) l.click(); renderDecendio(); });
   $('#dcLembrete').addEventListener('click', e => { const b = e.target.closest('[data-dcir]'); if (b) { $('#dcMes').value = b.dataset.dcir; renderDecendio(); } });
   $('#dcConteudo').addEventListener('click', async e => {
