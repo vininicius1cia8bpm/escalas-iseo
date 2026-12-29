@@ -158,6 +158,13 @@
   .lote input:disabled { background:#eef1f6; color:#9aa6ba; cursor:not-allowed; }
   .lote-aviso { margin-top:5px; padding:3px 7px; border-radius:6px; background:#fdeceb; color:#b3261e; font-size:11px; font-weight:600; text-align:center; }
   .lote .acoes-linha { margin-top:7px; }
+  .dc-cfg { margin:6px 0 4px; padding:8px 10px; border:1px solid var(--borda); border-radius:8px; background:#f8fafd; }
+  .dc-cfg summary { cursor:pointer; font-weight:600; font-size:13px; }
+  .dc-cfg-g { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px 12px; margin:8px 0; }
+  .dc-cfg-g label { display:flex; flex-direction:column; gap:2px; font-size:11.5px; font-weight:600; color:#44546f; }
+  .dc-cfg-g input, .dc-cfg-g select { font-size:13px; padding:5px 7px; }
+  .dc-lemb { margin:8px 0; padding:8px 12px; border-radius:8px; background:#fff4d6; border:1px solid #f0c75e; color:#6b4a00; font-size:13px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  body:not(.admin) .so-admin { display:none !important; }
   table.dec { border-collapse:collapse; width:100%; font-size:13px; margin-top:8px; }
   table.dec th, table.dec td { border:1px solid var(--borda); padding:7px 9px; text-align:center; vertical-align:top; }
   table.dec thead th { background:var(--azul); color:#fff; }
@@ -484,6 +491,17 @@
     <div class="barra">
       <label>Mês: <input type="month" id="dcMes"></label>
     </div>
+    <div id="dcLembrete"></div>
+    <details id="dcFormCfg" class="dc-cfg">
+      <summary>📨 Dados do formulário da P3 <span class="peq">(preencher uma vez; ficam guardados neste navegador)</span></summary>
+      <div class="dc-cfg-g">
+        <label>E-mail <input type="email" id="dcEmail" placeholder="seu e-mail"></label>
+        <label>Responsável pelo preenchimento <input type="text" id="dcResp" placeholder="Posto/Graduação + NOME"></label>
+        <label>Subunidade <select id="dcSub"><option>1ª CIA</option><option>2ª CIA</option><option>3ª CIA</option><option>CIA DE FORÇA TÁTICA</option><option>SEÇÃO DE INTELIGÊNCIA</option><option>SPAJM</option><option>SUPERVISÃO</option></select></label>
+        <label>“Média de ISEO/ME” enviada como <select id="dcMedia"><option value="escalas">escalas por militar</option><option value="vrte">VRTE por militar</option></select></label>
+      </div>
+      <div class="peq">O botão <b>📨 Abrir formulário</b> só abre o formulário da P3 já preenchido. <b>Nada é enviado sozinho</b>: você confere e clica em Enviar. O botão <b>📤 Enviar à P3</b> (só administrador) envia direto, depois de você confirmar. “Eventos diversos” fica em branco.</div>
+    </details>
     <div id="dcConteudo"></div>
   </section>
 
